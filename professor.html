@@ -394,6 +394,211 @@
         margin-right: auto;
       }
     }
+
+    /* =================================================================
+       DESKTOP (navegador, >= 1024px)
+       No celular o painel é uma coluna de cards; no computador isso virava
+       uma faixa de 480px no meio de uma tela vazia, com rolagem infinita.
+       Aqui ele tem layout próprio: barra no topo, resumo, e a lista vira
+       uma tabela — uma linha por aluno, tudo visível sem abrir nada.
+       Os links são <a> de verdade para o Ctrl+clique abrir em nova aba.
+       ================================================================= */
+    .desk-bar, .list-count, .desk-only { display: none; }
+    .layout { display: block; }
+    @media (min-width: 1024px) {
+      body { padding-bottom: 0; }
+      .header, .fab { display: none; }
+
+      .desk-bar {
+        display: flex; align-items: center; gap: 24px;
+        position: sticky; top: 0; z-index: 800; height: 64px; padding: 0 32px;
+        background: rgba(13, 16, 22, 0.92); backdrop-filter: blur(8px);
+        border-bottom: 1px solid #232a33;
+      }
+      .desk-brand { font-size: 1.15rem; font-weight: 800; letter-spacing: 0.5px; color: #f0f0f0; white-space: nowrap; }
+      .desk-brand span { color: #00d5ff; }
+      .desk-greet { color: #9aa3ad; font-size: var(--fs-base); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .desk-bar-actions { margin-left: auto; display: flex; gap: 10px; align-items: center; }
+      .desk-primary {
+        background: #00d5ff; color: #000; border: none; border-radius: 10px;
+        padding: 10px 18px; font-size: var(--fs-base); font-weight: 700; cursor: pointer;
+      }
+      .desk-primary:hover { background: #66e6ff; }
+      .desk-ghost {
+        background: none; color: #9aa3ad; border: 1px solid #2a3442; border-radius: 10px;
+        padding: 9px 16px; font-size: var(--fs-sm); font-weight: 600; cursor: pointer;
+      }
+      .desk-ghost:hover { color: #f0f0f0; border-color: #4a5664; }
+      .kbd {
+        display: inline-block; font-size: 0.72rem; color: #79818a; border: 1px solid #2a3442;
+        border-radius: 5px; padding: 1px 6px; margin-left: 8px; font-weight: 600;
+      }
+      .desk-primary .kbd { color: rgba(0,0,0,0.6); border-color: rgba(0,0,0,0.25); }
+
+      /* Resumo em cima; Atenção ACIMA da lista em telas médias e numa
+         coluna à direita em telas grandes. */
+      .layout {
+        display: grid; gap: 24px; max-width: 1680px; margin: 0 auto; padding: 24px 32px 48px;
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas: "summary" "alerts" "list";
+      }
+      .layout > .summary-bar { grid-area: summary; }
+      .layout > #alertsSection { grid-area: alerts; }
+      .layout > #listSection { grid-area: list; }
+      .layout .section { max-width: none; margin: 0; padding: 0; overflow: visible; }
+
+      .summary-bar { grid-template-columns: repeat(3, minmax(0, 220px)); gap: 12px; padding: 0; }
+      .summary-tile {
+        text-align: left; padding: 14px 18px; min-height: 0; border-radius: 14px;
+        transition: border-color 0.15s, background 0.15s;
+      }
+      .summary-tile:hover { border-color: #3a4654; }
+      .summary-tile.on { border-color: #00d5ff; }
+      .summary-tile .n { font-size: 1.7rem; }
+      .summary-tile .lbl { font-size: var(--fs-xs); }
+
+      /* Atenção em telas médias: cards lado a lado, não empilhados */
+      #alertsList { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
+      #alertsList > .alert-chips, #alertsList > .alerts-more { grid-column: 1 / -1; margin-bottom: 0; }
+      #alertsList .alert-card { margin-bottom: 0; }
+      .alert-item.link:hover { color: #fff; }
+      .alert-item.link:hover .go { text-decoration: underline; }
+      .alert-chip:hover, .filter-chip:hover { border-color: #3a4654; }
+
+      /* Barra de ferramentas da lista: título, busca, filtros e ordem numa linha */
+      .list-toolbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+      .list-toolbar .list-head { margin: 0; }
+      .list-toolbar .sort-btn { display: none; }
+      .list-toolbar .search-input { width: 320px; margin: 0; padding: 10px 12px; }
+      .list-toolbar .filter-chips { margin: 0; }
+      .list-count { display: block; margin-left: auto; color: #79818a; font-size: var(--fs-xs); }
+
+      /* Tabela de alunos */
+      .st-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: var(--fs-sm); }
+      .st-table th {
+        position: sticky; top: 64px; z-index: 5;
+        background: #0d1016; color: #79818a; text-align: left; font-weight: 700;
+        font-size: var(--fs-2xs); text-transform: uppercase; letter-spacing: 0.5px;
+        padding: 11px 14px; border-top: 1px solid #232a33; border-bottom: 1px solid #232a33;
+        white-space: nowrap;
+      }
+      .st-table th:first-child { border-left: 1px solid #232a33; border-top-left-radius: 14px; }
+      .st-table th:last-child { border-right: 1px solid #232a33; border-top-right-radius: 14px; }
+      .st-table th button {
+        background: none; border: none; color: inherit; font: inherit; letter-spacing: inherit;
+        text-transform: inherit; cursor: pointer; padding: 0;
+      }
+      .st-table th button:hover { color: #f0f0f0; }
+      .st-table th button.on { color: #00d5ff; }
+      .st-table td {
+        background: #101419; padding: 12px 14px; vertical-align: middle;
+        border-bottom: 1px solid #1b2027;
+      }
+      .st-table td:first-child { border-left: 1px solid #232a33; }
+      .st-table td:last-child { border-right: 1px solid #232a33; }
+      .st-table tr:last-child td { border-bottom-color: #232a33; }
+      .st-table tr:last-child td:first-child { border-bottom-left-radius: 14px; }
+      .st-table tr:last-child td:last-child { border-bottom-right-radius: 14px; }
+      .st-table tbody tr:hover td { background: #131920; }
+
+      /* Faixa de estado na primeira célula, igual à borda dos cards do celular */
+      .st-table td.c-name { box-shadow: inset 3px 0 0 #2a3540; min-width: 200px; }
+      .st-table tr.st-active td.c-name { box-shadow: inset 3px 0 0 #4caf50; }
+      .st-table tr.st-expiring td.c-name { box-shadow: inset 3px 0 0 #ff9800; }
+      .st-table tr.st-expired td.c-name { box-shadow: inset 3px 0 0 #f44336; }
+      .st-table tr.st-suspended td:not(.c-manage) > * { opacity: 0.5; }
+      .st-table tr.pending td { background: #0b0e12; }
+      .st-table tr.pending td.c-name { box-shadow: inset 3px 0 0 #00d5ff; }
+
+      .r-name { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+      .r-name a { color: #f0f0f0; font-weight: 600; font-size: var(--fs-md); text-decoration: none; }
+      .r-name a:hover { color: #00d5ff; text-decoration: underline; }
+      .r-sub { color: #79818a; font-size: var(--fs-xs); margin-top: 3px; }
+      .r-tag {
+        font-size: var(--fs-2xs); font-weight: 700; padding: 2px 8px; border-radius: 10px;
+        border: 1px solid #2a3442; color: #9aa3ad; white-space: nowrap;
+      }
+      .r-tag.bday { color: #f48fb1; border-color: #5a1a3a; background: #2a0a1a; }
+      .r-tag.bday.today { color: #fff; background: #e91e63; border-color: #e91e63; }
+      .r-tag.pend { color: #00d5ff; border-color: #1c3d47; background: #0c1015; }
+      .r-tag.off { color: #9aa3ad; }
+
+      .r-today { white-space: nowrap; }
+      .r-today .live { color: #00d5ff; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; }
+      .r-today .live .dot { width: 8px; height: 8px; border-radius: 50%; background: #00d5ff; animation: pulse 1.2s infinite; }
+      .r-today .done { color: #4caf50; font-weight: 700; }
+      .r-today .muted, .muted { color: #666e77; }
+      .r-feedback { color: #9aa3ad; font-size: var(--fs-xs); margin-top: 3px; max-width: 220px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+      .r-seq { white-space: nowrap; font-weight: 700; color: #ff9800; font-size: var(--fs-xs); display: block; margin-top: 4px; }
+      .r-seq.cold { color: #666e77; font-weight: 600; }
+
+      .r-access { white-space: nowrap; }
+      .r-access .date { font-weight: 600; }
+      .r-access.warn .date { color: #ff9800; }
+      .r-access.bad .date { color: #f44336; }
+      .r-access .hint { display: block; font-size: var(--fs-2xs); color: #79818a; margin-top: 2px; }
+      .link-btn {
+        background: none; border: none; color: #00d5ff; font-size: var(--fs-xs); font-weight: 600;
+        cursor: pointer; padding: 0; margin-top: 3px; display: block;
+      }
+      .link-btn:hover { text-decoration: underline; }
+
+      .r-actions { display: flex; gap: 6px; flex-wrap: wrap; min-width: 220px; }
+      .r-act {
+        display: inline-flex; align-items: center; padding: 6px 10px; border-radius: 8px;
+        border: 1px solid #2a3442; color: #c9d1d9; background: #0c1015; text-decoration: none;
+        font-family: inherit; font-size: var(--fs-xs); font-weight: 600; white-space: nowrap; cursor: pointer;
+        transition: border-color 0.12s, color 0.12s;
+      }
+      .r-act:hover { border-color: #00d5ff; color: #00d5ff; }
+      .r-act .cnt { margin-left: 5px; color: #ff9800; }
+
+      .c-manage { white-space: nowrap; width: 1%; }
+      .r-manage { display: flex; align-items: center; gap: 12px; justify-content: flex-end; }
+      .r-manage .toggle { cursor: pointer; }
+      .r-del {
+        background: none; border: none; color: #79818a; font-size: var(--fs-xs); font-weight: 600;
+        cursor: pointer; padding: 4px 0;
+      }
+      .r-del:hover { color: #f44336; text-decoration: underline; }
+      .r-edit { background: none; border: none; color: #9aa3ad; font-size: var(--fs-xs); font-weight: 600; cursor: pointer; padding: 4px 0; }
+      .r-edit:hover { color: #f0f0f0; text-decoration: underline; }
+
+      .desk-only { display: block; }
+      .empty-state { background: #101419; border: 1px solid #232a33; border-radius: 14px; }
+
+      /* Modais um pouco mais largos e com hover nos botões */
+      .modal { background: rgba(0, 0, 0, 0.7); }
+      .modal-content { max-width: 440px; padding: 24px; }
+      .submit-btn:hover { background: #66e6ff; }
+      .modal-close:hover { color: #f0f0f0; }
+      .danger-link {
+        width: 100%; margin-top: 14px; padding: 8px; background: none; border: none;
+        color: #79818a; font-size: var(--fs-xs); font-weight: 600; cursor: pointer;
+      }
+      .danger-link:hover { color: #f44336; text-decoration: underline; }
+
+      .toast { bottom: 28px; }
+    }
+    /* Com espaço, os atalhos do aluno ficam numa linha só */
+    @media (min-width: 1280px) {
+      .r-actions { flex-wrap: nowrap; }
+      .st-table td.c-name { width: 100%; }
+    }
+    /* Tela grande: Atenção vira uma coluna fixa à direita da tabela */
+    @media (min-width: 1560px) {
+      .layout {
+        grid-template-columns: minmax(0, 1fr) 320px;
+        grid-template-areas: "summary summary" "list alerts";
+      }
+      .layout.no-alerts { grid-template-columns: minmax(0, 1fr); grid-template-areas: "summary" "list"; }
+      .layout > #alertsSection {
+        position: sticky; top: 88px; align-self: start;
+        max-height: calc(100vh - 112px); overflow-y: auto;
+      }
+      #alertsList { grid-template-columns: minmax(0, 1fr); }
+    }
   </style>
   <!-- Camada de identidade visual (precisa vir DEPOIS do <style> inline) -->
   <link rel="stylesheet" href="brand.css">
@@ -406,12 +611,23 @@
     <div class="loading-text">Carregando...</div>
   </div>
 
+  <!-- Barra do topo: só no desktop (no celular quem aparece é o .header) -->
+  <div class="desk-bar">
+    <div class="desk-brand">MeuTreino <span>Pro</span></div>
+    <div class="desk-greet" id="deskGreeting"></div>
+    <div class="desk-bar-actions">
+      <button class="desk-primary" onclick="openCreateModal()" title="Atalho: N">Novo aluno<span class="kbd">N</span></button>
+      <button class="desk-ghost" onclick="openLogoutModal()">Sair</button>
+    </div>
+  </div>
+
   <div class="header">
     <button class="logout-btn" onclick="openLogoutModal()">Sair</button>
     <h1 id="greeting">Painel do Professor</h1>
     <div class="subtitle" id="subtitle"></div>
   </div>
 
+  <div class="layout" id="layout">
   <!-- Resumo do dia (primeira dobra) -->
   <div class="summary-bar" id="summaryBar"></div>
 
@@ -422,14 +638,18 @@
   </div>
 
   <!-- Lista de alunos -->
-  <div class="section">
-    <div class="list-head">
-      <div class="section-title" style="margin-bottom:0;">Meus Alunos</div>
-      <button class="sort-btn" id="sortBtn" onclick="toggleSort()"></button>
+  <div class="section" id="listSection">
+    <div class="list-toolbar">
+      <div class="list-head">
+        <div class="section-title" style="margin-bottom:0;">Meus Alunos</div>
+        <button class="sort-btn" id="sortBtn" onclick="toggleSort()"></button>
+      </div>
+      <input type="text" class="search-input" id="searchInput" placeholder="Buscar aluno" autocomplete="off">
+      <div class="filter-chips" id="filterChips"></div>
+      <div class="list-count" id="listCount"></div>
     </div>
-    <input type="text" class="search-input" id="searchInput" placeholder="Buscar aluno" autocomplete="off">
-    <div class="filter-chips" id="filterChips"></div>
     <div id="studentsList"></div>
+  </div>
   </div>
 
   <button class="fab" onclick="openCreateModal()">Novo Aluno</button>
@@ -543,6 +763,9 @@
       </div>
       <button class="submit-btn" onclick="confirmEdit()">Salvar</button>
       <button class="modal-close" onclick="closeEditModal()">Cancelar</button>
+      <!-- No celular o excluir fica no X do card; na tabela do desktop ele
+           mora aqui, longe dos botões que se clicam o dia inteiro. -->
+      <button class="danger-link desk-only" onclick="deleteFromEdit()">Excluir aluno</button>
     </div>
   </div>
 
@@ -618,7 +841,7 @@ function renderSummary() {
     tile('atencao', atencao, 'pedem atenção', 'warn' + (atencao === 0 ? ' zero' : ''));
 
   document.getElementById('sortBtn').textContent =
-    studentSort === 'atencao' ? 'Ordem: atenção' : 'Ordem: A-Z';
+    studentSort === 'nome' ? 'Ordem: A-Z' : 'Ordem: atenção';
   renderFilterChips();
 }
 
@@ -642,7 +865,7 @@ function setFilter(key) {
 }
 
 function toggleSort() {
-  studentSort = studentSort === 'atencao' ? 'nome' : 'atencao';
+  studentSort = studentSort === 'nome' ? 'atencao' : 'nome';
   renderStudents();
   renderSummary();
 }
@@ -656,6 +879,15 @@ function onSearch(value) {
 // alfabeto. A ordem alfabética pura continua a um toque de distância.
 function orderStudents(list) {
   if (studentSort === 'nome') return list.slice().sort(byName);
+  // Ordens extras do cabeçalho da tabela (desktop)
+  if (studentSort === 'vence') {
+    const v = (s) => s.access_expires_at || '9999-12-31';
+    return list.slice().sort((a, b) => v(a).localeCompare(v(b)) || byName(a, b));
+  }
+  if (studentSort === 'seq') {
+    const v = (s) => streakMap[s.id] ? streakMap[s.id].current : -1;
+    return list.slice().sort((a, b) => v(b) - v(a) || byName(a, b));
+  }
   const peso = (s) => attentionIds.has(s.id) ? 0 : (sessionsMap[s.id] ? 1 : 2);
   return list.slice().sort((a, b) => peso(a) - peso(b) || byName(a, b));
 }
@@ -1094,11 +1326,16 @@ function renderStudents() {
     ? []
     : pendingInvites.filter(inv => !q || norm(inv.full_name).includes(q) || norm(inv.gym_name).includes(q));
 
+  const countEl = document.getElementById('listCount');
+  if (countEl) countEl.textContent = (lista.length + convites.length) + ' de ' + (students.length + pendingInvites.length);
+
   if (lista.length === 0 && convites.length === 0) {
     container.innerHTML = `<div class="empty-state">Nenhum aluno encontrado.<br>
       <button class="filter-chip" style="margin-top:10px;" onclick="clearFilters()">Limpar busca e filtros</button></div>`;
     return;
   }
+
+  if (isDesk()) { container.innerHTML = renderStudentsTable(lista, convites); return; }
 
   // Cards de convites pendentes
   let pendingHtml = convites.map(inv => {
@@ -1292,6 +1529,7 @@ function renderAlerts() {
 
   const section = document.getElementById('alertsSection');
   const container = document.getElementById('alertsList');
+  document.getElementById('layout').classList.toggle('no-alerts', groups.size === 0);
   if (groups.size === 0) { section.style.display = 'none'; return; }
   section.style.display = 'block';
 
@@ -1523,6 +1761,13 @@ async function confirmEdit() {
   await loadStudents();
 }
 
+function deleteFromEdit() {
+  const s = students.find(x => x.id === editStudentId);
+  if (!s) return;
+  closeEditModal();
+  deleteStudent(s.id, s.full_name || '');
+}
+
 // === Excluir aluno (soft delete) ===
 async function deleteStudent(studentId, name) {
   if (!confirm(`Excluir "${name}"?`)) return;
@@ -1545,6 +1790,178 @@ async function cancelInvite(inviteId, name) {
   await loadStudents();
 }
 
+// =====================================================================
+// DESKTOP — tabela de alunos
+// No navegador o painel troca os cards por uma tabela: uma linha por aluno,
+// com o que o professor procura (treinou hoje? sequência? quando vence?)
+// em colunas que dá para comparar de cima a baixo. Sem emoji aqui: a
+// tabela é lida em varredura e texto curto lê mais rápido.
+// =====================================================================
+const deskMQ = (typeof matchMedia === 'function') ? matchMedia('(min-width: 1024px)') : null;
+function isDesk() { return !!(deskMQ && deskMQ.matches); }
+
+function deskSort(key) {
+  // Clicar de novo na coluna já ativa volta para a ordem padrão (atenção).
+  studentSort = studentSort === key ? 'atencao' : key;
+  renderStudents();
+  renderSummary();
+}
+
+const ddmm = (iso) => new Date(iso + 'T12:00:00').toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+
+function deskTodayCell(id) {
+  const session = sessionsMap[id];
+  if (session) {
+    if (!session.ended_at) {
+      let elapsed = Math.floor((Date.now() - new Date(session.started_at).getTime()) / 1000) - (session.paused_seconds || 0);
+      const paused = !!session.pause_started_at;
+      if (paused) elapsed -= Math.floor((Date.now() - new Date(session.pause_started_at).getTime()) / 1000);
+      return `<span class="live"><span class="dot"></span>${paused ? 'Pausado' : 'Treinando agora'} · ${formatSessionDuration(Math.max(0, elapsed))}</span>`;
+    }
+    let html = `<span class="done">Treinou · ${formatSessionDuration(session.duration_seconds || 0)}</span>`;
+    if (session.rating !== null && session.rating !== undefined) html += ` <span class="muted">· nota ${session.rating}/5</span>`;
+    if (session.feedback_text) html += `<div class="r-feedback" title="${esc(session.feedback_text)}">"${esc(session.feedback_text)}"</div>`;
+    return html;
+  }
+  const st = streakMap[id];
+  if (st && st.lastTrained) return `<span class="muted">Último treino ${ddmm(st.lastTrained)}</span>`;
+  return '<span class="muted">—</span>';
+}
+
+function deskSeqCell(id) {
+  const st = streakMap[id];
+  if (!st) return '';
+  const tip = st.best > st.current ? `Recorde: ${st.best}` : 'É o recorde do aluno';
+  if (st.current > 0) return `<span class="r-seq" title="${tip}">Sequência de ${st.current}${st.hitWindowEdge ? '+' : ''}</span>`;
+  return `<span class="r-seq cold" title="${tip}">Sequência zerada</span>`;
+}
+
+function deskAccessCell(s, status) {
+  if (!s.access_expires_at) {
+    return `<div class="r-access"><span class="date">Sem prazo</span>
+      <button class="link-btn" onclick="openEditModal('${s.id}')">Renovar</button></div>`;
+  }
+  const dias = Math.ceil((new Date(s.access_expires_at + 'T23:59:59') - new Date()) / 86400000);
+  const cls = status === 'expired' ? 'bad' : dias <= 7 ? 'warn' : '';
+  const hint = status === 'expired' ? 'vencido'
+    : dias <= 0 ? 'vence hoje'
+    : dias <= 30 ? `em ${dias} dia${dias > 1 ? 's' : ''}` : '';
+  const data = new Date(s.access_expires_at + 'T00:00:00').toLocaleDateString('pt-BR');
+  return `<div class="r-access ${cls}"><span class="date">${data}</span>${hint ? `<span class="hint">${hint}</span>` : ''}
+    <button class="link-btn" onclick="openEditModal('${s.id}')">Renovar</button></div>`;
+}
+
+function deskBdayTag(birthDate) {
+  const b = getBirthdayInfo(birthDate);
+  if (!b.badge) return '';
+  const d = b.days;
+  const txt = d === 0 ? 'Aniversário hoje' : d === 1 ? 'Aniversário amanhã' : d > 1 ? `Aniversário em ${d} dias`
+    : d === -1 ? 'Aniversário ontem' : `Aniversário há ${-d} dias`;
+  return `<span class="r-tag bday ${d === 0 ? 'today' : ''}">${txt}</span>`;
+}
+
+function renderStudentsTable(lista, convites) {
+  const th = (label, key) => key
+    ? `<th><button class="${studentSort === key ? 'on' : ''}" onclick="deskSort('${key}')" title="Ordenar">${label}</button></th>`
+    : `<th>${label}</th>`;
+  const head = `<thead><tr>${th('Aluno', 'nome')}${th('Treino · sequência', 'seq')}${th('Acesso até', 'vence')}${th('Abrir')}<th></th></tr></thead>`;
+
+  const quoteName = (n) => esc(n).replace(/'/g, "\\'");
+
+  const pend = convites.map(inv => `
+    <tr class="pending">
+      <td class="c-name">
+        <div class="r-name"><span style="font-weight:600;font-size:var(--fs-md);">${esc(inv.full_name)}</span><span class="r-tag pend">Pendente</span></div>
+        <div class="r-sub">${inv.gym_name ? esc(inv.gym_name) + ' · ' : ''}${esc(inv.email)}</div>
+      </td>
+      <td><span class="muted">Aguardando primeiro acesso</span></td>
+      <td><span class="muted" style="white-space:nowrap;">Convidado em ${ddmm(inv.created_at.slice(0, 10))}</span></td>
+      <td><div class="r-actions">
+        <a class="r-act" href="treinos.html?invite=${inv.id}">Treinos</a>
+        <a class="r-act" href="anamnese.html?invite=${inv.id}">Anamnese</a>
+        <a class="r-act" href="anotacoes.html?invite=${inv.id}">Anotações</a>
+        <button class="r-act" onclick="openReminders('invite','${inv.id}')">Lembretes</button>
+      </div></td>
+      <td class="c-manage"><div class="r-manage">
+        <button class="r-del" onclick="cancelInvite('${inv.id}','${quoteName(inv.full_name)}')">Cancelar convite</button>
+      </div></td>
+    </tr>`).join('');
+
+  const rows = lista.map(s => {
+    const status = getStatus(s);
+    const isActive = s.status === 'active';
+    const nRem = reminderCount(s.id);
+    return `
+    <tr class="st-${stripeOf(s, status)}">
+      <td class="c-name">
+        <div class="r-name">
+          <a href="treinador.html?aluno=${s.id}" title="Ver resultados">${esc(s.full_name)}</a>
+          ${s.status === 'suspended' ? '<span class="r-tag off">Desativado</span>' : ''}
+          ${deskBdayTag(s.birth_date)}
+        </div>
+        <div class="r-sub">${s.gym_name ? esc(s.gym_name) : esc(s.email || '')}</div>
+      </td>
+      <td class="r-today">${deskTodayCell(s.id)}${deskSeqCell(s.id)}</td>
+      <td>${deskAccessCell(s, status)}</td>
+      <td><div class="r-actions">
+        <a class="r-act" href="treinador.html?aluno=${s.id}">Resultados</a>
+        <a class="r-act" href="treinos.html?aluno=${s.id}">Treinos</a>
+        <a class="r-act" href="anamnese.html?aluno=${s.id}">Anamnese</a>
+        <a class="r-act" href="anotacoes.html?aluno=${s.id}">Anotações</a>
+        <button class="r-act" onclick="openReminders('student','${s.id}')">Lembretes${nRem ? `<span class="cnt">${nRem}</span>` : ''}</button>
+      </div></td>
+      <td class="c-manage"><div class="r-manage">
+        <button class="r-edit" onclick="openEditModal('${s.id}')">Editar</button>
+        <label class="toggle" title="${isActive ? 'Desativar aluno' : 'Reativar aluno'}">
+          <input type="checkbox" ${isActive ? 'checked' : ''} onchange="toggleStatus('${s.id}', this.checked ? 'active' : 'suspended')">
+          <span class="toggle-slider"></span>
+        </label>
+      </div></td>
+    </tr>`;
+  }).join('');
+
+  return `<table class="st-table">${head}<tbody>${pend}${rows}</tbody></table>`;
+}
+
+// Atalhos do desktop: "/" busca, "N" novo aluno, Esc fecha o modal aberto.
+function anyModalOpen() { return !!document.querySelector('.modal.show'); }
+document.addEventListener('keydown', (e) => {
+  const tag = (e.target && e.target.tagName) || '';
+  const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+  if (e.key === 'Escape') {
+    const open = document.querySelector('.modal.show');
+    if (open) {
+      if (open.id === 'remindersModal') closeReminders();
+      else if (open.id === 'editModal') closeEditModal();
+      else open.classList.remove('show');
+    } else if (e.target && e.target.id === 'searchInput' && e.target.value) {
+      e.target.value = ''; onSearch('');
+    }
+    return;
+  }
+  if (typing || e.ctrlKey || e.metaKey || e.altKey || anyModalOpen() || !isDesk()) return;
+  if (e.key === '/') { e.preventDefault(); document.getElementById('searchInput').focus(); }
+  else if (e.key === 'n' || e.key === 'N') { e.preventDefault(); openCreateModal(); }
+});
+
+// Clicar no fundo escuro fecha o modal (no desktop é o gesto esperado).
+document.querySelectorAll('.modal').forEach(m => m.addEventListener('mousedown', (e) => {
+  if (e.target !== m || !isDesk()) return;
+  if (m.id === 'remindersModal') closeReminders();
+  else if (m.id === 'editModal') closeEditModal();
+  else m.classList.remove('show');
+}));
+
+// Virar o tablet / redimensionar a janela troca cards <-> tabela na hora.
+if (deskMQ) {
+  const onMQ = () => {
+    document.getElementById('searchInput').placeholder = isDesk() ? 'Buscar aluno ou academia  ( / )' : 'Buscar aluno';
+    if (students.length || pendingInvites.length) refreshPanel();
+  };
+  if (deskMQ.addEventListener) deskMQ.addEventListener('change', onMQ); else deskMQ.addListener(onMQ);
+  onMQ();
+}
+
 // === Inicialização ===
 // Fora do guard: o esqueleto precisa aparecer ANTES do login resolver, senão
 // a tela fica em branco durante a checagem de sessão (era o que o overlay
@@ -1560,6 +1977,8 @@ guard('trainer', {
     if (me && me.max_students) maxStudents = me.max_students;
     document.getElementById('greeting').textContent = 'Olá ' + (profile.full_name || 'Professor');
     document.getElementById('subtitle').textContent = 'Gestão de Alunos';
+    document.getElementById('deskGreeting').textContent = 'Olá, ' + (profile.full_name || 'Professor') + ' · '
+      + new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
     await loadStudents();
     hideLoading();
   },
