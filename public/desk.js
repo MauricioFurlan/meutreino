@@ -96,3 +96,50 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
   else start();
 })();
+
+// Botão "Fechar" no topo de todo modal. Antes o único jeito de sair era o
+// botão no pé do modal, que nos modais compridos (ficha do treino, detalhe
+// da avaliação) ficava lá embaixo. O de cima é "grudado" no topo enquanto o
+// conteúdo rola e só repete o clique no botão de fechar que o modal já tem,
+// então cada tela continua fechando do jeito dela (limpar estado etc.).
+// Ficam de fora os modais que já têm o X no topo (.modal-x) e a escolha
+// obrigatória do tipo de montagem no editor (não tem "fechar", só voltar).
+(function () {
+  var css = document.createElement('style');
+  css.textContent =
+    '.mtop-close-row{position:sticky;top:0;height:0;display:flex;justify-content:flex-end;align-items:flex-start;z-index:6;overflow:visible}' +
+    '.mtop-close{flex:none;height:auto;min-height:0;width:auto;margin:-6px -6px 0 0;background:var(--bg-secondary,#161b22);color:var(--text-muted,#9aa3ad);' +
+    'border:1px solid var(--border,#2a3442);border-radius:8px;padding:6px 12px;font:inherit;font-size:0.8rem;font-weight:600;cursor:pointer;line-height:1.2}' +
+    '.mtop-close:hover{color:var(--text,#f0f0f0);border-color:var(--text-muted,#9aa3ad)}' +
+    '.mtop-host>h3:first-of-type{padding-right:84px}';
+  document.head.appendChild(css);
+
+  var page = document.documentElement.getAttribute('data-page');
+  function visible(el) { return !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length); }
+
+  function add() {
+    document.querySelectorAll('.modal > .modal-content, .note-modal > .note-modal-content').forEach(function (box) {
+      var modal = box.parentElement;
+      if (box.querySelector('.mtop-close') || box.querySelector('.modal-x')) return;
+      if (page === 'editor' && modal.id === 'modeModal') return;
+      var row = document.createElement('div');
+      row.className = 'mtop-close-row';
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'mtop-close';
+      btn.textContent = 'Fechar';
+      btn.addEventListener('click', function () {
+        var closers = Array.prototype.filter.call(
+          box.querySelectorAll('.modal-close, .note-cancel-btn'),
+          function (b) { return b !== btn && visible(b); });
+        if (closers.length) closers[closers.length - 1].click();
+        else { modal.classList.remove('show'); modal.classList.remove('open'); modal.style.display = ''; }
+      });
+      row.appendChild(btn);
+      box.insertBefore(row, box.firstChild);
+      box.classList.add('mtop-host');
+    });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', add);
+  else add();
+})();
