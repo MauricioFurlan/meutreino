@@ -209,6 +209,24 @@
     .detail-photo-box img { width: 100%; height: 100%; object-fit: cover; cursor: pointer; display: block; }
     .detail-photo-cap { font-size: var(--fs-2xs); color: var(--text-muted2); text-align: center; margin-top: 3px; }
 
+    /* Análise do físico pela IA (logo depois das fotos no modal do Histórico) */
+    .ia-resumo { font-size: var(--fs-base); color: var(--text); line-height: 1.5; margin-bottom: 10px; }
+    .ia-sub { font-size: var(--fs-2xs); color: var(--text-muted2); text-transform: uppercase; font-weight: 700; letter-spacing: 0.4px; margin: 12px 0 6px; }
+    .ia-regiao { padding: 7px 0; border-bottom: 1px solid var(--border-light); }
+    .ia-regiao-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .ia-regiao-nome { font-size: var(--fs-base); font-weight: 600; color: var(--text); }
+    .ia-regiao-txt { font-size: var(--fs-sm); color: var(--text-muted); line-height: 1.45; margin-top: 2px; }
+    .ia-badge { font-size: var(--fs-2xs); font-weight: 700; padding: 2px 8px; border-radius: 10px; border: 1px solid; white-space: nowrap; }
+    .ia-badge.ponto_forte { color: var(--success); border-color: var(--success); }
+    .ia-badge.equilibrado { color: var(--accent); border-color: var(--accent); }
+    .ia-badge.desenvolver { color: var(--warning); border-color: var(--warning); }
+    .ia-texto { font-size: var(--fs-sm); color: var(--text-muted); line-height: 1.5; }
+    .ia-lista { margin: 0; padding-left: 18px; font-size: var(--fs-sm); color: var(--text-muted); line-height: 1.5; }
+    .ia-rodape { font-size: var(--fs-2xs); color: var(--text-muted2); margin-top: 12px; line-height: 1.4; }
+    .ia-btn { width: 100%; margin-top: 10px; padding: 10px; border-radius: 8px; border: 1px solid var(--accent); background: none; color: var(--accent); font-weight: 600; font-size: var(--fs-sm); cursor: pointer; }
+    .ia-btn:disabled { opacity: 0.6; cursor: default; }
+    .ia-vazio { font-size: var(--fs-sm); color: var(--text-muted); line-height: 1.45; }
+
     /* Esqueleto enquanto as URLs assinadas das fotos não chegam */
     .photo-skeleton { position: relative; overflow: hidden; aspect-ratio: 3/4; border-radius: 8px; background: var(--bg-input); border: 1px solid var(--border); }
     .photo-skeleton::after {
@@ -912,6 +930,13 @@ function viewAssessment(id) {
     </div>
   </div>`;
 
+  // Análise do físico pela IA: logo depois das fotos. Só aparece depois que as
+  // fotos carregam (renderAnalise é chamada por loadDetailPhotos).
+  html += `<div class="detail-section" id="detailAnaliseSection" style="display:none">
+    <h4>Análise do físico</h4>
+    <div id="detailAnaliseBody"></div>
+  </div>`;
+
   document.getElementById('detailBody').innerHTML = html;
   document.getElementById('detailModal').classList.add('show');
   loadDetailPhotos(id);
@@ -929,6 +954,7 @@ async function loadDetailPhotos(assessmentId) {
   // Modal pode ter sido fechado ou trocado de avaliação enquanto assinava as URLs.
   if (currentAssessmentId !== assessmentId) return;
   const withUrl = PHOTO_SLOTS.filter(s => photos[s.key]?.url);
+  renderAnalise(assessmentId, withUrl.length > 0);
   if (!withUrl.length) { section.style.display = 'none'; return; }
   section.style.display = '';
   body.innerHTML = '<div class="detail-photos-grid">' + withUrl.map(s => {
@@ -939,6 +965,86 @@ async function loadDetailPhotos(assessmentId) {
       <div class="detail-photo-cap">${esc(cap)}</div>
     </div>`;
   }).join('') + '</div>';
+}
+
+// === Análise do físico (IA) ===
+// Fica salva na própria avaliação (assessments.ai_analise), gravada pela Edge
+// Function ia-treino. Aluno e professor veem; só o professor pede/refaz.
+const IA_STATUS_LABEL = { ponto_forte: 'Ponto forte', equilibrado: 'Equilibrado', desenvolver: 'Desenvolver' };
+
+function renderAnalise(assessmentId, hasPhotos) {
+  const section = document.getElementById('detailAnaliseSection');
+  const body = document.getElementById('detailAnaliseBody');
+  if (!section || !body || currentAssessmentId !== assessmentId) return;
+  const a = assessments.find(x => x.id === assessmentId);
+  const an = a?.ai_analise;
+  const podePedir = !STUDENT_VIEW && hasPhotos;
+
+  if (!an && !podePedir) { section.style.display = 'none'; return; }
+  section.style.display = '';
+
+  if (!an) {
+    body.innerHTML = `<div class="ia-vazio">A IA avalia as fotos desta avaliação região por região (desenvolvimento, simetria e postura) e aponta as prioridades de treino. O resultado aparece aqui para você e para o aluno.</div>
+      <button type="button" class="ia-btn" id="iaAnaliseBtn" onclick="pedirAnalise('${assessmentId}', false)">Analisar físico com IA</button>`;
+    return;
+  }
+
+  const regioes = (an.regioes || []).map(r => `<div class="ia-regiao">
+      <div class="ia-regiao-head">
+        <span class="ia-regiao-nome">${esc(r.regiao)}</span>
+        <span class="ia-badge ${esc(r.status)}">${esc(IA_STATUS_LABEL[r.status] || r.status)}</span>
+      </div>
+      <div class="ia-regiao-txt">${esc(r.avaliacao)}</div>
+    </div>`).join('');
+  const lista = (itens) => `<ol class="ia-lista">${itens.map(i => `<li>${esc(i)}</li>`).join('')}</ol>`;
+  const quando = a.ai_analise_at ? new Date(a.ai_analise_at).toLocaleDateString('pt-BR') : '';
+
+  body.innerHTML = `
+    ${an.resumo ? `<div class="ia-resumo">${esc(an.resumo)}</div>` : ''}
+    ${regioes ? `<div class="ia-sub">O que foi avaliado</div>${regioes}` : ''}
+    ${an.postura ? `<div class="ia-sub">Postura e simetria</div><div class="ia-texto">${esc(an.postura)}</div>` : ''}
+    ${an.composicao ? `<div class="ia-sub">Composição corporal</div><div class="ia-texto">${esc(an.composicao)}</div>` : ''}
+    ${an.prioridades?.length ? `<div class="ia-sub">Prioridades do treino</div>${lista(an.prioridades)}` : ''}
+    ${an.evolucao ? `<div class="ia-sub">Evolução desde a última análise</div><div class="ia-texto">${esc(an.evolucao)}</div>` : ''}
+    ${an.limitacoes ? `<div class="ia-sub">Limitações das fotos</div><div class="ia-texto">${esc(an.limitacoes)}</div>` : ''}
+    <div class="ia-rodape">Análise feita por inteligência artificial a partir das fotos${quando ? ' em ' + quando : ''}. Não substitui a avaliação do seu professor.</div>
+    ${podePedir ? `<button type="button" class="ia-btn" id="iaAnaliseBtn" onclick="pedirAnalise('${assessmentId}', true)">Refazer análise</button>` : ''}`;
+}
+
+// Chama a Edge Function e devolve o JSON; em erro, lança com a mensagem dela.
+async function invokeIA(body) {
+  const { data, error } = await _sb.functions.invoke('ia-treino', { body });
+  if (error) {
+    let msg = error.message;
+    try { msg = (await error.context.json()).error || msg; } catch (e) { /* resposta sem JSON */ }
+    throw new Error(msg);
+  }
+  return data;
+}
+
+// refazer=true: primeiro tenta sem forçar. Se as fotos não mudaram, a função
+// devolve a análise salva (sem gastar IA) e perguntamos se quer outra mesmo assim.
+async function pedirAnalise(assessmentId, refazer, force) {
+  if (!refazer && !confirm('As fotos desta avaliação serão enviadas para a IA (Claude, da Anthropic) para análise, e o resultado ficará visível para o aluno.\n\nConfirme que o aluno autorizou o uso das fotos.')) return;
+  const btn = document.getElementById('iaAnaliseBtn');
+  if (btn) { btn.disabled = true; btn.textContent = 'Analisando as fotos... (até 1 minuto)'; }
+  try {
+    const res = await invokeIA({ action: 'analisar_fotos', assessment_id: assessmentId, force: !!force });
+    const a = assessments.find(x => x.id === assessmentId);
+    if (refazer && res.cache && !force) {
+      if (btn) { btn.disabled = false; btn.textContent = 'Refazer análise'; }
+      if (confirm('As fotos e os dados não mudaram desde a última análise. Gerar uma nova análise mesmo assim? Isso conta como 1 uso da IA.')) {
+        return pedirAnalise(assessmentId, true, true);
+      }
+      return;
+    }
+    if (a) { a.ai_analise = res.analise; if (!res.cache) a.ai_analise_at = new Date().toISOString(); }
+    showToast('Análise pronta!');
+    renderAnalise(assessmentId, true);
+  } catch (e) {
+    showToast('Erro na análise: ' + e.message, true);
+    if (btn) { btn.disabled = false; btn.textContent = refazer ? 'Refazer análise' : 'Analisar físico com IA'; }
+  }
 }
 
 // === Gráficos ===

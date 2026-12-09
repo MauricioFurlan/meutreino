@@ -173,6 +173,33 @@
     .mode-pick-desc { font-size: var(--fs-xs); color: #999; line-height: 1.5; }
     .mode-pick-ex { font-size: var(--fs-2xs); color: #777; margin-top: 5px; font-style: italic; }
     .mode-pick-arrow { color: #00d5ff; font-size: var(--fs-2xl); flex-shrink: 0; align-self: center; }
+    /* === Gerar rascunho com IA === */
+    .ia-open-btn {
+      width: 100%; min-height: 44px; margin-top: 10px; border: 1px solid #00d5ff; border-radius: 10px;
+      background: none; color: #00d5ff; font-weight: 700; font-size: var(--fs-md); cursor: pointer;
+    }
+    .ia-open-btn:active { opacity: 0.65; }
+    .ia-field { margin-bottom: 12px; }
+    .ia-field label { display: block; font-size: var(--fs-xs); color: #999; margin-bottom: 5px; font-weight: 600; }
+    .ia-field input, .ia-field select, .ia-field textarea {
+      width: 100%; background: #161b22; border: 1px solid #232a33; border-radius: 10px;
+      color: #eee; padding: 10px; font-size: var(--fs-base); font-family: inherit;
+    }
+    .ia-field textarea { min-height: 70px; resize: vertical; }
+    .ia-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .ia-go {
+      width: 100%; min-height: 48px; border: none; border-radius: 12px; background: #00d5ff;
+      color: #000; font-weight: 700; font-size: var(--fs-md); cursor: pointer; margin-top: 4px;
+    }
+    .ia-go:disabled { opacity: 0.6; cursor: default; }
+    .ia-status { font-size: var(--fs-sm); color: #aaa; line-height: 1.5; margin-top: 12px; text-align: center; }
+    .ia-just { font-size: var(--fs-sm); color: #ccc; line-height: 1.55; white-space: pre-wrap; background: #161b22;
+      border: 1px solid #232a33; border-radius: 10px; padding: 12px; margin-bottom: 12px; }
+    .ia-note { font-size: var(--fs-2xs); color: #888; line-height: 1.45; margin-bottom: 12px; }
+    .ia-sec-btn {
+      width: 100%; min-height: 44px; border: 1px solid #444; border-radius: 10px; background: none;
+      color: #ccc; font-weight: 600; font-size: var(--fs-sm); cursor: pointer; margin-top: 8px;
+    }
     .modal-close {
       width: 100%; min-height: 46px; border: none; border-radius: 10px;
       background: #161b22; color: #999; font-weight: 600; font-size: var(--fs-md);
@@ -294,6 +321,7 @@
 
   <div class="section" style="padding-bottom:0;">
     <div class="hint">O aluno vê <strong>apenas o treino ativo</strong>. Ative um treino para enviar a ficha; os demais ficam no histórico.</div>
+    <button class="ia-open-btn" id="iaOpenBtn" onclick="openIA()">Gerar rascunho com IA</button>
   </div>
 
   <div class="section">
@@ -342,6 +370,59 @@
       </button>
 
       <button class="modal-close" onclick="closeModePick()">Cancelar</button>
+    </div>
+  </div>
+
+  <!-- Modal: gerar rascunho de treino com IA -->
+  <div class="modal" id="iaModal">
+    <div class="modal-content">
+      <h3>Gerar rascunho com IA</h3>
+      <div id="iaForm">
+        <div class="modal-sub">A IA usa o histórico de treinos, a última avaliação e a análise das fotos (se houver) para montar um rascunho. Ele é salvo como <strong>inativo</strong> para você revisar no editor antes de enviar.</div>
+        <div class="ia-field">
+          <label for="iaObjetivo">Objetivo</label>
+          <input type="text" id="iaObjetivo" placeholder="Ex.: hipertrofia com foco em membros inferiores">
+        </div>
+        <div class="ia-row">
+          <div class="ia-field">
+            <label for="iaModo">Montagem</label>
+            <select id="iaModo">
+              <option value="weekly">Semanal</option>
+              <option value="cyclic">Cíclico (A, B, C...)</option>
+            </select>
+          </div>
+          <div class="ia-field">
+            <label for="iaDias">Dias por semana</label>
+            <select id="iaDias">
+              <option value="2">2</option><option value="3">3</option><option value="4" selected>4</option>
+              <option value="5">5</option><option value="6">6</option>
+            </select>
+          </div>
+        </div>
+        <div class="ia-field">
+          <label for="iaDuracao">Tempo por treino</label>
+          <select id="iaDuracao">
+            <option value="">Sem preferência</option>
+            <option value="45">45 min</option><option value="60">1 hora</option>
+            <option value="75">1h15</option><option value="90">1h30</option>
+          </select>
+        </div>
+        <div class="ia-field">
+          <label for="iaObs">Observações para a IA (opcional)</label>
+          <textarea id="iaObs" placeholder="Ex.: academia sem leg press; evitar agachamento livre por enquanto"></textarea>
+        </div>
+        <button class="ia-go" id="iaGoBtn" onclick="gerarComIA(false)">Gerar rascunho</button>
+        <div class="ia-status" id="iaStatus"></div>
+        <button class="modal-close" id="iaCancelBtn" onclick="closeIA()">Cancelar</button>
+      </div>
+      <div id="iaResult" style="display:none">
+        <div class="modal-sub" id="iaResultTitle"></div>
+        <div class="ia-note" id="iaResultNote"></div>
+        <div class="ia-just" id="iaJust"></div>
+        <button class="ia-go" id="iaEditBtn">Abrir no editor</button>
+        <button class="ia-sec-btn" id="iaAgainBtn" onclick="gerarComIA(true)">Gerar outra versão</button>
+        <button class="modal-close" onclick="closeIA()">Fechar</button>
+      </div>
     </div>
   </div>
 
@@ -729,10 +810,126 @@ async function deletePlan(planId) {
   showToast('Treino excluído.');
 }
 
+// === Gerar rascunho com IA ===
+// Edge Function ia-treino (Claude). O rascunho volta pronto no formato do
+// editor; aqui ele vira um treino INATIVO e o professor revisa no editor.
+let coachId = null;
+let iaLastDraftId = null; // rascunho criado nesta abertura do modal
+
+async function invokeIA(body) {
+  const { data, error } = await _sb.functions.invoke('ia-treino', { body });
+  if (error) {
+    let msg = error.message;
+    try { msg = (await error.context.json()).error || msg; } catch (e) { /* resposta sem JSON */ }
+    throw new Error(msg);
+  }
+  return data;
+}
+
+async function openIA() {
+  iaLastDraftId = null;
+  document.getElementById('iaForm').style.display = '';
+  document.getElementById('iaResult').style.display = 'none';
+  document.getElementById('iaStatus').textContent = '';
+  document.getElementById('iaModal').classList.add('show');
+  // Sugere o objetivo da avaliação mais recente.
+  const obj = document.getElementById('iaObjetivo');
+  if (!obj.value) {
+    let q = _sb.from('assessments').select('data').order('assessment_date', { ascending: false }).limit(1);
+    q = studentId ? q.eq('student_id', studentId) : q.eq('invite_id', inviteId);
+    const { data } = await q;
+    if (data?.[0]?.data?.objetivo && !obj.value) obj.value = data[0].data.objetivo;
+  }
+}
+
+function closeIA() {
+  document.getElementById('iaModal').classList.remove('show');
+}
+
+function setIABusy(on, text) {
+  document.getElementById('iaGoBtn').disabled = on;
+  document.getElementById('iaAgainBtn').disabled = on;
+  document.getElementById('iaCancelBtn').disabled = on;
+  document.getElementById('iaStatus').textContent = text || '';
+}
+
+async function gerarComIA(outraVersao) {
+  if (outraVersao) {
+    document.getElementById('iaForm').style.display = '';
+    document.getElementById('iaResult').style.display = 'none';
+  }
+  const target = studentId ? { student_id: studentId } : { invite_id: inviteId };
+  const dur = document.getElementById('iaDuracao').value;
+  const opcoes = {
+    objetivo: document.getElementById('iaObjetivo').value.trim() || undefined,
+    modo: document.getElementById('iaModo').value,
+    dias: parseInt(document.getElementById('iaDias').value, 10),
+    duracao_min: dur ? parseInt(dur, 10) : undefined,
+    observacoes: document.getElementById('iaObs').value.trim() || undefined,
+  };
+
+  try {
+    setIABusy(true, 'Lendo o histórico e a avaliação do aluno...');
+    let res = await invokeIA({ action: 'gerar_treino', ...target, opcoes, force: !!outraVersao });
+
+    // A avaliação mais recente tem fotos ainda sem análise: analisa primeiro.
+    if (res.precisa_analise) {
+      const ok = confirm('A avaliação mais recente tem fotos que ainda não foram analisadas. Elas serão enviadas para a IA (Claude, da Anthropic), e a análise ficará visível para o aluno na anamnese.\n\nConfirme que o aluno autorizou o uso das fotos. Se cancelar, o treino é gerado sem as fotos.');
+      if (ok) {
+        setIABusy(true, 'Analisando as fotos... (até 1 minuto)');
+        await invokeIA({ action: 'analisar_fotos', assessment_id: res.precisa_analise });
+        setIABusy(true, 'Montando o treino... (até 1 minuto)');
+        res = await invokeIA({ action: 'gerar_treino', ...target, opcoes, force: !!outraVersao });
+      } else {
+        setIABusy(true, 'Montando o treino sem as fotos... (até 1 minuto)');
+        res = await invokeIA({ action: 'gerar_treino', ...target, opcoes, force: !!outraVersao, sem_fotos: true });
+      }
+    }
+    if (!res.treino) throw new Error('A IA não devolveu um treino.');
+
+    setIABusy(true, 'Salvando o rascunho...');
+    // "Outra versão" substitui o rascunho que acabou de ser criado (ainda não
+    // foi aberto nem editado), para não acumular rascunhos no histórico.
+    if (outraVersao && iaLastDraftId) {
+      await _sb.from('workout_plans').delete().eq('id', iaLastDraftId).eq('is_active', false);
+    }
+    const t = res.treino;
+    const payload = {
+      title: 'Rascunho IA — ' + (t.title || 'Treino'),
+      structure: t.structure,
+      subtitles: t.subtitles || {},
+      mode: t.mode,
+      days_per_week: t.days_per_week,
+      cycle_sequence: t.cycle_sequence,
+      is_active: false,
+      coach_id: coachId,
+      ...(studentId ? { student_id: studentId } : { invite_id: inviteId }),
+    };
+    const { data: saved, error } = await _sb.from('workout_plans').insert(payload).select('id').maybeSingle();
+    if (error) throw error;
+    iaLastDraftId = saved.id;
+
+    setIABusy(false, '');
+    document.getElementById('iaForm').style.display = 'none';
+    document.getElementById('iaResult').style.display = '';
+    document.getElementById('iaResultTitle').textContent = payload.title + ' — salvo como inativo.';
+    document.getElementById('iaResultNote').textContent = res.cache
+      ? 'Mesmo pedido de antes: o rascunho foi reaproveitado, sem novo uso da IA. Use "Gerar outra versão" para pedir um diferente.'
+      : 'Por que a IA montou assim (só você vê):';
+    document.getElementById('iaJust').textContent = t.justificativa || 'Sem justificativa.';
+    document.getElementById('iaEditBtn').onclick = () => { location.href = 'editor.html?plan=' + encodeURIComponent(saved.id); };
+    loadPlans();
+  } catch (e) {
+    setIABusy(false, '');
+    showToast('Erro: ' + e.message, true);
+  }
+}
+
 // === Inicialização ===
 guard('trainer', {
   onReady: async (session, profile) => {
     showLoading();
+    coachId = profile.id;
     const params = new URLSearchParams(location.search);
     studentId = params.get('aluno');
     inviteId = params.get('invite');
@@ -742,6 +939,7 @@ guard('trainer', {
       document.getElementById('plansList').innerHTML =
         '<div class="empty-state">Nenhum aluno selecionado.<br><a href="professor.html" style="color:#00d5ff;">Voltar</a></div>';
       document.querySelector('.bottom-bar').style.display = 'none';
+      document.getElementById('iaOpenBtn').style.display = 'none';
       return;
     }
 
