@@ -1011,7 +1011,22 @@ function renderAnalise(assessmentId, hasPhotos) {
     ${an.evolucao ? `<div class="ia-sub">Evolução desde a última análise</div><div class="ia-texto">${esc(an.evolucao)}</div>` : ''}
     ${an.limitacoes ? `<div class="ia-sub">Limitações das fotos</div><div class="ia-texto">${esc(an.limitacoes)}</div>` : ''}
     <div class="ia-rodape">Análise feita por inteligência artificial a partir das fotos${quando ? ' em ' + quando : ''}. Não substitui a avaliação do seu professor.</div>
-    ${podePedir ? `<button type="button" class="ia-btn" id="iaAnaliseBtn" onclick="pedirAnalise('${assessmentId}', true)">Refazer análise</button>` : ''}`;
+    ${podePedir ? `<div id="iaRefazerSlot"></div>` : ''}`;
+  if (podePedir) checarRefazer(assessmentId);
+}
+
+// "Refazer análise" só aparece se as fotos ou os dados mudaram desde a última
+// análise. Quem decide é a Edge Function (compara o hash), sem chamar a IA.
+async function checarRefazer(assessmentId) {
+  let mudou = false;
+  try {
+    mudou = !!(await invokeIA({ action: 'analisar_fotos', assessment_id: assessmentId, check: true })).mudou;
+  } catch (e) { /* sem resposta: não oferece refazer */ }
+  const slot = document.getElementById('iaRefazerSlot');
+  if (!slot || currentAssessmentId !== assessmentId) return;
+  slot.innerHTML = mudou
+    ? `<button type="button" class="ia-btn" id="iaAnaliseBtn" onclick="pedirAnalise('${assessmentId}', true)">Refazer análise</button>`
+    : `<div class="ia-rodape">Para refazer a análise, troque as fotos ou atualize os dados desta avaliação.</div>`;
 }
 
 // Chama a Edge Function e devolve o JSON; em erro, lança com a mensagem dela.
@@ -1025,24 +1040,15 @@ async function invokeIA(body) {
   return data;
 }
 
-// refazer=true: primeiro tenta sem forçar. Se as fotos não mudaram, a função
-// devolve a análise salva (sem gastar IA) e perguntamos se quer outra mesmo assim.
-async function pedirAnalise(assessmentId, refazer, force) {
+async function pedirAnalise(assessmentId, refazer) {
   if (!refazer && !confirm('As fotos desta avaliação serão enviadas para a IA (Claude, da Anthropic) para análise, e o resultado ficará visível para o aluno.\n\nConfirme que o aluno autorizou o uso das fotos.')) return;
   const btn = document.getElementById('iaAnaliseBtn');
   if (btn) { btn.disabled = true; btn.textContent = 'Analisando as fotos... (até 1 minuto)'; }
   try {
-    const res = await invokeIA({ action: 'analisar_fotos', assessment_id: assessmentId, force: !!force });
+    const res = await invokeIA({ action: 'analisar_fotos', assessment_id: assessmentId });
     const a = assessments.find(x => x.id === assessmentId);
-    if (refazer && res.cache && !force) {
-      if (btn) { btn.disabled = false; btn.textContent = 'Refazer análise'; }
-      if (confirm('As fotos e os dados não mudaram desde a última análise. Gerar uma nova análise mesmo assim? Isso conta como 1 uso da IA.')) {
-        return pedirAnalise(assessmentId, true, true);
-      }
-      return;
-    }
     if (a) { a.ai_analise = res.analise; if (!res.cache) a.ai_analise_at = new Date().toISOString(); }
-    showToast('Análise pronta!');
+    showToast(res.cache ? 'Nada mudou desde a última análise.' : 'Análise pronta!');
     renderAnalise(assessmentId, true);
   } catch (e) {
     showToast('Erro na análise: ' + e.message, true);

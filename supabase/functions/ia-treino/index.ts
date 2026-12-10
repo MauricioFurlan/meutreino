@@ -1,10 +1,13 @@
 // Edge Function ia-treino — IA (Claude Opus 5.5) para o professor.
 //
 // Ações (POST JSON, com o JWT do usuário logado):
-//   { action: 'analisar_fotos', assessment_id, force? }
+//   { action: 'analisar_fotos', assessment_id, check? }
 //       Analisa as fotos da avaliação e salva em assessments.ai_analise.
 //       Aparece na anamnese, logo depois das fotos (aluno e professor veem).
-//       Se as fotos e os dados não mudaram, devolve a análise salva (cache).
+//       Se as fotos e os dados não mudaram, devolve a análise salva (cache):
+//       refazer só é possível quando algo mudou.
+//       check=true: não chama a IA, só responde { mudou } (o front usa para
+//       mostrar ou esconder o botão "Refazer análise").
 //   { action: 'gerar_treino', student_id | invite_id, opcoes:{...}, force? }
 //       Monta um rascunho de treino com o histórico, a última avaliação e a
 //       análise das fotos. Devolve { treino } para o front salvar como
@@ -259,7 +262,7 @@ function assessmentForAI(data: Record<string, unknown>, includePrivate: boolean)
   return includePrivate ? { ...rest, observacoes } : rest;
 }
 
-async function analisarFotos(caller: Caller, body: { assessment_id?: string; force?: boolean }) {
+async function analisarFotos(caller: Caller, body: { assessment_id?: string; check?: boolean }) {
   const id = body.assessment_id;
   if (!id) throw new HttpError(400, 'assessment_id é obrigatório.');
   const { data: allowed } = await caller.db.rpc('can_access_assessment', { p_assessment_id: id, p_write: true });
@@ -288,9 +291,9 @@ async function analisarFotos(caller: Caller, body: { assessment_id?: string; for
   // Cache: hash das fotos (bytes) + dados + análise anterior + versão do prompt.
   const photoHashes = await Promise.all(photos.map(async (p) => p.slot + ':' + await sha256(p.bytes)));
   const hash = await sha256(JSON.stringify({ v: PROMPT_VERSION, m: MODEL, photoHashes, dados, pessoa, anterior }));
-  if (!body.force && a.ai_analise && a.ai_analise_hash === hash) {
-    return { analise: a.ai_analise, cache: true };
-  }
+  const mudou = !a.ai_analise || a.ai_analise_hash !== hash;
+  if (body.check) return { mudou };
+  if (!mudou) return { analise: a.ai_analise, cache: true };
 
   await checkQuota(caller);
 
