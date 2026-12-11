@@ -1483,7 +1483,7 @@ function resetDayInputs(day) {
     const ri = row.querySelector('.reps-input');
     const mi = row.querySelector('.minutes-input');
     const check = row.querySelector('.check-icon');
-    if (wi) { wi.value = ''; wi.placeholder = '-'; }
+    if (wi) { wi.value = ''; wi.placeholder = wi.dataset.suggested ? wi.dataset.suggested + ' kg' : '-'; }
     if (ri) { ri.value = ''; ri.placeholder = ri.dataset.prescribed || ''; }
     if (mi) { mi.value = ''; mi.placeholder = mi.dataset.prescribed || 'minutos'; }
     // Tira também o resíduo da animação: sem isso, um Salvar depois da troca
@@ -1868,7 +1868,8 @@ function fillRowFromSuggestion(row) {
   }
   const wi = row.querySelector('.weight-input');
   const ri = row.querySelector('.reps-input');
-  const peso = row.dataset.copyWeight || (ref && ref.weight) || '';
+  // Sem treino anterior nesta ficha, vale o peso inicial sugerido pelo professor.
+  const peso = row.dataset.copyWeight || (ref && ref.weight) || wi.dataset.suggested || '';
   const reps = (ref && ref.reps) || '';
   if (!peso && !reps) return wi;
   if (peso) wi.value = peso;
@@ -3158,7 +3159,9 @@ function renderExerciseCard(day, exIdx, ex) {
       // Um campo só: minutos feitos. O placeholder mostra o que foi prescrito (ex: 40min).
       html += `<input type="number" class="minutes-input" enterkeyhint="next" placeholder="${esc(repsText || 'minutos')}" data-prescribed="${esc(repsText)}" inputmode="numeric">`;
     } else {
-      html += `<input type="number" class="weight-input" enterkeyhint="next" placeholder="-" inputmode="decimal">`;
+      // Peso inicial sugerido na ficha: só placeholder, some quando há registro anterior.
+      const sugerido = Number(set.weight) > 0 ? String(Number(set.weight)) : '';
+      html += `<input type="number" class="weight-input" enterkeyhint="next" placeholder="${sugerido ? sugerido + ' kg' : '-'}" data-suggested="${sugerido}" inputmode="decimal">`;
       html += `<input type="number" class="reps-input" enterkeyhint="next" placeholder="${esc(repsText)}" data-prescribed="${esc(repsText)}" inputmode="numeric">`;
     }
     // Descanso desta serie: o valor prescrito e o proprio botao do cronometro.

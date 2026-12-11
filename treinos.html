@@ -193,8 +193,23 @@
     }
     .ia-go:disabled { opacity: 0.6; cursor: default; }
     .ia-status { font-size: var(--fs-sm); color: #aaa; line-height: 1.5; margin-top: 12px; text-align: center; }
-    .ia-just { font-size: var(--fs-sm); color: #ccc; line-height: 1.55; white-space: pre-wrap; background: #161b22;
-      border: 1px solid #232a33; border-radius: 10px; padding: 12px; margin-bottom: 12px; }
+    .ia-block { background: #161b22; border: 1px solid #232a33; border-radius: 10px; padding: 12px; margin-bottom: 10px; }
+    .ia-block.novo { border-color: #00d5ff; }
+    .ia-block h4 { font-size: var(--fs-xs); color: #00d5ff; font-weight: 700; margin: 0 0 8px; }
+    .ia-block p { font-size: var(--fs-sm); color: #ccc; line-height: 1.55; margin: 0; white-space: pre-line; }
+    .ia-block ul { margin: 0; padding-left: 18px; }
+    .ia-block li { font-size: var(--fs-sm); color: #ccc; line-height: 1.5; margin-bottom: 6px; }
+    .ia-block li:last-child { margin-bottom: 0; }
+    .ia-prog + .ia-prog { border-top: 1px solid #232a33; margin-top: 9px; padding-top: 9px; }
+    .ia-prog-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 3px; }
+    .ia-prog-nome { font-size: var(--fs-sm); color: #fff; font-weight: 600; }
+    .ia-prog-sit { font-size: var(--fs-2xs); color: #999; font-weight: 700; white-space: nowrap; }
+    .ia-prog-sit.evoluiu { color: #4caf50; }
+    .ia-prog-sit.estagnou { color: #ffb74d; }
+    .ia-prog-sit.caiu { color: #f4786e; }
+    .ia-ficha { margin-bottom: 14px; }
+    .ia-ficha summary { font-size: var(--fs-sm); color: #00d5ff; font-weight: 700; cursor: pointer; padding: 12px 0; }
+    .ia-ajuste { border-top: 1px solid #232a33; padding-top: 14px; margin-bottom: 14px; }
     .ia-note { font-size: var(--fs-2xs); color: #888; line-height: 1.45; margin-bottom: 12px; }
     .ia-sec-btn {
       width: 100%; min-height: 44px; border: 1px solid #444; border-radius: 10px; background: none;
@@ -421,7 +436,19 @@
       <div id="iaResult" style="display:none">
         <div class="modal-sub" id="iaResultTitle"></div>
         <div class="ia-note" id="iaResultNote"></div>
-        <div class="ia-just" id="iaJust"></div>
+        <div id="iaJust"></div>
+        <details class="ia-ficha" open>
+          <summary>Treino montado</summary>
+          <div id="iaFicha"></div>
+        </details>
+        <div class="ia-ajuste" id="iaAjusteBox">
+          <div class="ia-field">
+            <label for="iaAjuste">Quer mudar alguma coisa?</label>
+            <textarea id="iaAjuste" maxlength="1000" placeholder="Ex.: troque o agachamento livre por leg press e deixe a sexta mais curta"></textarea>
+          </div>
+          <button class="ia-sec-btn" id="iaAjusteBtn" onclick="ajustarComIA()">Ajustar treino</button>
+          <div class="ia-status" id="iaAjusteStatus" role="status"></div>
+        </div>
         <button class="ia-go" id="iaEditBtn">Abrir no editor</button>
         <button class="ia-sec-btn" id="iaAgainBtn" onclick="gerarComIA(true)">Gerar outra versão</button>
         <button class="modal-close" onclick="closeIA()">Fechar</button>
@@ -676,6 +703,7 @@ function renderViewExercise(ex, num) {
     return `<span class="v-set${cardio ? ' cardio' : ''}">` +
       `<span class="v-set-type">${esc(tipo)}</span>` +
       (valor ? `<span class="v-set-val">${esc(valor)}</span>` : '') +
+      (!cardio && Number(s.weight) > 0 ? `<span class="v-set-val">· ${esc(String(s.weight).replace('.', ','))} kg</span>` : '') +
       `</span>`;
   }).join('');
 
@@ -745,7 +773,6 @@ function viewPlan(planId) {
   const total = countExercises(st);
   const dias = activeDays(st);
   const isCyclic = p.mode === 'cyclic';
-  const subs = p.subtitles || {};
 
   const chips = [
     `<span class="v-chip ${p.is_active ? 'on' : 'off'}">${p.is_active ? '● Ativo para o aluno' : 'Inativo'}</span>`,
@@ -759,13 +786,25 @@ function viewPlan(planId) {
     chips.push(`<span class="v-chip">📅 ${fmtDate(p.plan_start_date) || '...'} — ${fmtDate(p.plan_end_date) || '...'}</span>`);
   }
 
+  const html = renderPlanDays(p);
+
+  document.getElementById('viewBody').innerHTML =
+    `<div class="v-chips">${chips.join('')}</div>` +
+    (html || '<div class="empty-state">Treino vazio.</div>');
+  document.getElementById('viewModal').classList.add('show');
+}
+
+// Todos os dias da ficha — usado no Ver e no resultado da IA.
+function renderPlanDays(p) {
+  const st = p.structure || {};
+  const subs = p.subtitles || {};
   let html = '';
-  if (isCyclic) {
+  if (p.mode === 'cyclic') {
     // Modo cíclico: itera sobre as letras presentes no structure
-    dias.forEach(letter => {
+    activeDays(st).forEach(letter => {
       const list = Array.isArray(st[letter]) ? st[letter] : [];
       if (list.length === 0) return;
-      const dayLabel = `Treino ${letter}${subs[letter] ? ' — ' + subs[letter] : ''}`;
+      const dayLabel = `Treino ${letter}${subs[letter] ? ' — ' + esc(subs[letter]) : ''}`;
       html += renderViewDay(dayLabel, list);
     });
   } else {
@@ -773,15 +812,11 @@ function viewPlan(planId) {
     DAYS.forEach(day => {
       const list = Array.isArray(st[day]) ? st[day] : [];
       if (list.length === 0) return;
-      const dayLabel = day + (subs[day] ? ' — ' + subs[day] : '');
+      const dayLabel = day + (subs[day] ? ' — ' + esc(subs[day]) : '');
       html += renderViewDay(dayLabel, list);
     });
   }
-
-  document.getElementById('viewBody').innerHTML =
-    `<div class="v-chips">${chips.join('')}</div>` +
-    (html || '<div class="empty-state">Treino vazio.</div>');
-  document.getElementById('viewModal').classList.add('show');
+  return html;
 }
 function closeView() { document.getElementById('viewModal').classList.remove('show'); }
 
@@ -818,6 +853,9 @@ async function deletePlan(planId) {
 // editor; aqui ele vira um treino INATIVO e o professor revisa no editor.
 let coachId = null;
 let iaLastDraftId = null; // rascunho criado nesta abertura do modal
+let iaTreino = null;      // treino mostrado no resultado (base do próximo ajuste)
+let iaOpcoes = null;      // opções usadas para gerar esse treino
+let iaPedidos = [];       // ajustes já atendidos nesse treino
 
 async function invokeIA(body) {
   const { data, error } = await _sb.functions.invoke('ia-treino', { body });
@@ -853,7 +891,103 @@ function setIABusy(on, text) {
   document.getElementById('iaGoBtn').disabled = on;
   document.getElementById('iaAgainBtn').disabled = on;
   document.getElementById('iaCancelBtn').disabled = on;
+  document.getElementById('iaAjusteBtn').disabled = on;
+  document.getElementById('iaEditBtn').disabled = on;
   document.getElementById('iaStatus').textContent = text || '';
+  document.getElementById('iaAjusteStatus').textContent = text || '';
+}
+
+// Grava o treino como rascunho inativo. "Outra versão" e "Ajustar" atualizam o
+// mesmo rascunho, para não acumular cópias no histórico. O filtro is_active
+// protege um rascunho que o professor já tenha ativado: aí nasce outro.
+async function salvarRascunhoIA(t) {
+  const payload = {
+    title: 'Rascunho IA — ' + (t.title || 'Treino'),
+    structure: t.structure,
+    subtitles: t.subtitles || {},
+    mode: t.mode,
+    days_per_week: t.days_per_week,
+    cycle_sequence: t.cycle_sequence,
+  };
+  if (iaLastDraftId) {
+    const { data, error } = await _sb.from('workout_plans').update(payload)
+      .eq('id', iaLastDraftId).eq('is_active', false).select('id').maybeSingle();
+    if (error) throw error;
+    if (data) return payload.title;
+  }
+  const { data, error } = await _sb.from('workout_plans').insert({
+    ...payload,
+    is_active: false,
+    coach_id: coachId,
+    ...(studentId ? { student_id: studentId } : { invite_id: inviteId }),
+  }).select('id').maybeSingle();
+  if (error) throw error;
+  iaLastDraftId = data.id;
+  return payload.title;
+}
+
+const IA_SITUACAO = { evoluiu: 'Evoluiu', estagnou: 'Estagnou', caiu: 'Caiu', poucos_dados: 'Poucos dados' };
+
+function renderJustificativa(j) {
+  if (!j) return '';
+  const bloco = (titulo, corpo, cls) => corpo ? `<div class="ia-block ${cls || ''}"><h4>${titulo}</h4>${corpo}</div>` : '';
+  // Função publicada numa versão antiga devolve um texto só.
+  if (typeof j === 'string') return bloco('Por que o treino ficou assim', `<p>${esc(j)}</p>`);
+  const lista = (itens) => (itens || []).length ? `<ul>${itens.map(i => `<li>${esc(i)}</li>`).join('')}</ul>` : '';
+  const progresso = (j.progresso || []).map(p => `<div class="ia-prog">
+      <div class="ia-prog-top">
+        <span class="ia-prog-nome">${esc(p.exercicio)}</span>
+        <span class="ia-prog-sit ${IA_SITUACAO[p.situacao] ? p.situacao : ''}">${IA_SITUACAO[p.situacao] || ''}</span>
+      </div>
+      <p>${esc(p.comentario)}</p>
+    </div>`).join('');
+  return bloco('O que mudou neste ajuste', lista(j.ajustes), 'novo')
+    + bloco('Resumo', j.resumo ? `<p>${esc(j.resumo)}</p>` : '')
+    + bloco('Progresso no treino anterior', progresso)
+    + bloco('Comentários e notas do aluno', lista(j.feedback_aluno))
+    + bloco('Principais escolhas', lista(j.decisoes))
+    + bloco('Confira antes de ativar', lista(j.conferir));
+}
+
+function mostrarResultadoIA(titulo, nota) {
+  document.getElementById('iaForm').style.display = 'none';
+  document.getElementById('iaResult').style.display = '';
+  document.getElementById('iaResultTitle').textContent = titulo + ' — salvo como inativo.';
+  document.getElementById('iaResultNote').textContent = nota;
+  document.getElementById('iaJust').innerHTML = renderJustificativa(iaTreino.justificativa);
+  document.getElementById('iaFicha').innerHTML = renderPlanDays(iaTreino);
+  // Só a versão nova da função sabe ajustar (justificativa em blocos).
+  document.getElementById('iaAjusteBox').style.display = typeof iaTreino.justificativa === 'object' ? '' : 'none';
+  const id = iaLastDraftId;
+  document.getElementById('iaEditBtn').onclick = () => { location.href = 'editor.html?plan=' + encodeURIComponent(id); };
+  document.querySelector('#iaModal .modal-content').scrollTop = 0;
+}
+
+async function ajustarComIA() {
+  const campo = document.getElementById('iaAjuste');
+  const pedido = campo.value.trim();
+  if (!pedido) { showToast('Escreva o que você quer mudar no treino.', true); campo.focus(); return; }
+  const target = studentId ? { student_id: studentId } : { invite_id: inviteId };
+  const { justificativa, ...treino } = iaTreino;
+  try {
+    setIABusy(true, 'Ajustando o treino... (até 1 minuto)');
+    const res = await invokeIA({
+      action: 'gerar_treino', ...target, opcoes: iaOpcoes,
+      ajuste: { treino, pedidos: [...iaPedidos, pedido] },
+    });
+    if (!res.treino || !res.ajustado) throw new Error('A IA não devolveu o treino ajustado.');
+    const titulo = await salvarRascunhoIA(res.treino);
+    iaTreino = res.treino;
+    iaPedidos.push(pedido);
+    campo.value = '';
+    setIABusy(false, '');
+    mostrarResultadoIA(titulo, 'Treino ajustado. Se quiser, peça outra mudança no fim desta tela.');
+    loadPlans();
+  } catch (e) {
+    // O pedido continua escrito no campo para tentar de novo.
+    setIABusy(false, '');
+    showToast('Erro: ' + e.message, true);
+  }
 }
 
 async function gerarComIA(outraVersao) {
@@ -891,36 +1025,16 @@ async function gerarComIA(outraVersao) {
     if (!res.treino) throw new Error('A IA não devolveu um treino.');
 
     setIABusy(true, 'Salvando o rascunho...');
-    // "Outra versão" substitui o rascunho que acabou de ser criado (ainda não
-    // foi aberto nem editado), para não acumular rascunhos no histórico.
-    if (outraVersao && iaLastDraftId) {
-      await _sb.from('workout_plans').delete().eq('id', iaLastDraftId).eq('is_active', false);
-    }
-    const t = res.treino;
-    const payload = {
-      title: 'Rascunho IA — ' + (t.title || 'Treino'),
-      structure: t.structure,
-      subtitles: t.subtitles || {},
-      mode: t.mode,
-      days_per_week: t.days_per_week,
-      cycle_sequence: t.cycle_sequence,
-      is_active: false,
-      coach_id: coachId,
-      ...(studentId ? { student_id: studentId } : { invite_id: inviteId }),
-    };
-    const { data: saved, error } = await _sb.from('workout_plans').insert(payload).select('id').maybeSingle();
-    if (error) throw error;
-    iaLastDraftId = saved.id;
+    const titulo = await salvarRascunhoIA(res.treino);
+    iaTreino = res.treino;
+    iaOpcoes = opcoes;
+    iaPedidos = [];
+    document.getElementById('iaAjuste').value = '';
 
     setIABusy(false, '');
-    document.getElementById('iaForm').style.display = 'none';
-    document.getElementById('iaResult').style.display = '';
-    document.getElementById('iaResultTitle').textContent = payload.title + ' — salvo como inativo.';
-    document.getElementById('iaResultNote').textContent = res.cache
+    mostrarResultadoIA(titulo, res.cache
       ? 'Mesmo pedido de antes: o rascunho foi reaproveitado, sem novo uso da IA. Use "Gerar outra versão" para pedir um diferente.'
-      : 'Por que a IA montou assim (só você vê):';
-    document.getElementById('iaJust').textContent = t.justificativa || 'Sem justificativa.';
-    document.getElementById('iaEditBtn').onclick = () => { location.href = 'editor.html?plan=' + encodeURIComponent(saved.id); };
+      : 'As explicações abaixo só você vê. Confira o treino e peça mudanças no fim da tela.');
     loadPlans();
   } catch (e) {
     setIABusy(false, '');

@@ -102,7 +102,7 @@
   }
   html[data-page="treinos"] #viewBody > :not(.v-day) { grid-column: 1 / -1; }
   html[data-page="treinos"] #viewBody .v-day { margin: 0; }
-  html[data-page="treinos"] #iaModal .modal-content { max-width: 640px; }
+  html[data-page="treinos"] #iaModal .modal-content { max-width: 760px; }
 
   /* =================================================================
      RESULTADOS (treinador.html) — controles numa linha, cards em grade
@@ -273,7 +273,7 @@
   html[data-page="editor"] .day-accordion { margin: 0; }
   /* Com coluna larga, o tipo da série cabe inteiro ("FEEDER", "ATIVAÇÃO") */
   html[data-page="editor"] .set-item,
-  html[data-page="editor"] .set-head { grid-template-columns: 82px 1fr 64px 1.4fr 24px; gap: 6px; }
+  html[data-page="editor"] .set-head { grid-template-columns: 82px 1fr 52px 64px 1.4fr 24px; gap: 6px; }
   html[data-page="editor"] .day-header { cursor: default; justify-content: flex-start; gap: 12px; }
   html[data-page="editor"] .day-header .arrow { display: none; }
   html[data-page="editor"] .day-body { display: block; }

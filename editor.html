@@ -214,11 +214,11 @@
     }
     .exercise-extras input:focus { outline: none; border-color: #00d5ff; }
 
-    /* Sets: tipo | reps/tempo | descanso | nota | remover.
-       O cabeçalho existe porque com 4 campos na linha o professor não tem
+    /* Sets: tipo | reps/tempo | kg sugerido | descanso | nota | remover.
+       O cabeçalho existe porque com 5 campos na linha o professor não tem
        como adivinhar qual é qual só pelo placeholder truncado. */
     .set-item, .set-head {
-      display: grid; grid-template-columns: 54px 1fr 50px 1fr 22px; gap: 4px;
+      display: grid; grid-template-columns: 54px 1fr 42px 50px 1fr 22px; gap: 4px;
       align-items: center; margin-bottom: 6px;
     }
     .set-head { margin-bottom: 3px; }
@@ -241,6 +241,7 @@
     /* Cardio: o set deixa de ser carga×reps e passa a ser tempo — cor diferente
        para o professor perceber de imediato que aquela linha é minutos. */
     .set-item.is-cardio .set-type-input { color: #ff9800 !important; }
+    .set-item.is-cardio .set-weight { visibility: hidden; } /* cardio não tem carga */
     .set-item.is-cardio .set-reps { border-color: #0091b3; color: #ffb74d; }
     .chips { display: flex; gap: 4px; margin-bottom: 8px; flex-wrap: wrap; align-items: center; }
     .chips-label { font-size: var(--fs-2xs); color: #777; font-weight: 700; margin-right: 2px; }
@@ -643,6 +644,7 @@ let planId = null;              // preenchido quando editando um treino existent
 let otherActivePlan = null;     // treino ativo do aluno diferente do que está aberto
 let importStudentsCache = [];   // alunos do professor (exceto o alvo)
 let importStudentsCacheMode = undefined; // modo usado para montar o cache (null = sem filtro)
+let importSourceStudentId = null; // de quem é o treino que está sendo importado
 let importFreeMode = false;     // true = pode importar qualquer tipo de montagem
 let importPlansCache = [];      // treinos do aluno escolhido no modal
 let importSelectedPlan = null;  // treino escolhido para importar
@@ -1003,7 +1005,7 @@ function renderExercise(day, idx, ex) {
       <input type="text" class="ex-note" value="${esc(ex.note || '')}" placeholder="Nota (opcional)">
     </div>
     <div class="set-head">
-      <span>Tipo</span><span>Reps</span><span>Desc. ▾</span><span>Nota</span><span></span>
+      <span>Tipo</span><span>Reps</span><span title="Peso inicial sugerido ao aluno">Kg</span><span>Desc. ▾</span><span>Nota</span><span></span>
     </div>
     <div class="sets-container">${setsHtml}</div>
     ${renderChips()}
@@ -1230,6 +1232,7 @@ function renderSetHtml(idx, set) {
     <div class="set-item${cardio ? ' is-cardio' : ''}">
       <input type="text" class="set-type-input" value="${esc(set.type || '')}" placeholder="Tipo" oninput="onSetTypeInput(this)">
       <input type="text" class="set-reps" value="${esc(set.reps || '')}" placeholder="${cardio ? CARDIO_HINT : REPS_HINT}">
+      <input type="text" class="set-weight" value="${esc(set.weight || '')}" placeholder="–" inputmode="decimal" aria-label="Peso inicial sugerido (kg)">
       <input type="text" class="set-rest" value="${esc(normalizeRest(set.rest))}" placeholder="90s" oninput="onRestInput(this)" onfocus="openRestPicker(this)" onclick="openRestPicker(this)">
       <input type="text" class="set-note" value="${esc(set.note || '')}" placeholder="Nota">
       <button class="remove-btn" onclick="removeSet(this)">×</button>
@@ -1305,10 +1308,11 @@ function addSet(btn) {
   const lastSet = allSets.length > 0 ? allSets[allSets.length - 1] : null;
   const typeHerdado = lastSet ? lastSet.querySelector('.set-type-input').value.trim() : '';
   const repsHerdado = lastSet ? lastSet.querySelector('.set-reps').value.trim() : '';
+  const pesoHerdado = lastSet ? parseWeight(lastSet.querySelector('.set-weight').value) : null;
   const restHerdado = lastSet ? lastSet.querySelector('.set-rest').value.trim() : '';
   const noteHerdado = lastSet ? lastSet.querySelector('.set-note').value.trim() : '';
   const temp = document.createElement('div');
-  temp.innerHTML = renderSetHtml(container.children.length, { type: typeHerdado, reps: repsHerdado, rest: restHerdado, note: noteHerdado || null });
+  temp.innerHTML = renderSetHtml(container.children.length, { type: typeHerdado, reps: repsHerdado, weight: pesoHerdado, rest: restHerdado, note: noteHerdado || null });
   container.appendChild(temp.firstElementChild);
   // Foca no campo de tipo do novo set (professor só muda o que for diferente)
   container.lastElementChild.querySelector('.set-type-input').focus();
@@ -1486,6 +1490,12 @@ function collectSubtitles() {
   return subtitles;
 }
 
+// Peso inicial sugerido: '22,5' → 22.5. Vazio, zero ou texto = sem sugestão.
+function parseWeight(raw) {
+  const n = parseFloat(String(raw || '').replace(',', '.'));
+  return n > 0 ? n : null;
+}
+
 function extractExerciseData(item) {
   const name = item.querySelector('.ex-name').value.trim();
   const video_url = item.querySelector('.ex-video').value.trim() || null;
@@ -1493,6 +1503,7 @@ function extractExerciseData(item) {
   const sets = [...item.querySelectorAll('.set-item')].map(si => ({
     type: si.querySelector('.set-type-input').value.trim().toLowerCase(),
     reps: si.querySelector('.set-reps').value.trim(),
+    weight: si.classList.contains('is-cardio') ? null : parseWeight(si.querySelector('.set-weight').value),
     rest: normalizeRest(si.querySelector('.set-rest').value) || null,
     note: si.querySelector('.set-note').value.trim() || null
   }));
@@ -1754,6 +1765,7 @@ function renderImportStudents() {
 }
 
 async function pickImportStudent(sourceStudentId) {
+  importSourceStudentId = sourceStudentId;
   showImportStep(2);
   const box = document.getElementById('importPlans');
   box.innerHTML = '<div class="modal-empty">Carregando treinos...</div>';
@@ -1838,6 +1850,11 @@ function confirmImport() {
   if (!importSelectedPlan) return;
   // Cópia profunda: nada do plano de origem fica referenciado
   const copy = JSON.parse(JSON.stringify(importSelectedPlan.structure || {}));
+  // O peso sugerido veio do histórico do outro aluno: não serve para este.
+  if (importSourceStudentId !== studentId) {
+    Object.values(copy).forEach(list => Array.isArray(list) && list.forEach(ex =>
+      (ex.sets || []).forEach(s => { delete s.weight; })));
+  }
   const importMode = importSelectedPlan.mode || 'weekly';
   const importSubtitles = importSelectedPlan.subtitles || {};
   const importSequence = importSelectedPlan.cycle_sequence || [];
