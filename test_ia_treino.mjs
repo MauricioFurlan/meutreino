@@ -89,6 +89,18 @@ eq('bloco vazio não aparece', /O que mudou|Confira antes/.test(html), false);
 eq('escolhas viram lista', html.includes('<ul><li>a</li><li>b</li></ul>'), true);
 eq('resposta antiga (texto) ainda aparece', render('texto').includes('texto'), true);
 
+// === Títulos sem cara de IA ===
+const titulo = vm.runInNewContext(`${fnFrom(tr, 'tituloNatural')}; tituloNatural`);
+[
+  ['Hipertrofia — foco em costas', 'Hipertrofia, foco em costas'],
+  ['Treino ABC: força - fase 2', 'Treino ABC, força, fase 2'],
+  ['🔥 "Full-body" 3x na semana:', 'Full-body 3x na semana'],
+  ['Semanas 1–4', 'Semanas 1 a 4'],
+  ['Peito e tríceps', 'Peito e tríceps'],
+  ['', ''],
+].forEach(([de, para]) => eq(`título ${JSON.stringify(de)}`, titulo(de), para));
+eq('rascunho salvo sem prefixo de IA', /Rascunho IA/.test(tr), false);
+
 // === editor.html e index.html: o peso não se perde no caminho ===
 const ed = read('editor.html');
 const parseWeight = vm.runInNewContext(`${fnFrom(ed, 'parseWeight')}; parseWeight`);

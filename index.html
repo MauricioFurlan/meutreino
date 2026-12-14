@@ -2900,7 +2900,7 @@ function renderCyclicView() {
     div.innerHTML += `
       <div class="cyclic-rest-card">
         <div class="cr-title">Dia de descanso</div>
-        <div class="cr-sub">${nextLabel ? `Próximo treino: ${nextLabel}${nextSub ? ' — ' + esc(nextSub) : ''}` : ''}</div>
+        <div class="cr-sub">${nextLabel ? `Próximo treino: ${nextLabel}${nextSub ? ' · ' + esc(nextSub) : ''}` : ''}</div>
       </div>
       <div class="cyclic-others-label">Ou escolha um treino</div>
     `;
@@ -3283,7 +3283,7 @@ function updateTimerVisibility() {
     const label = document.getElementById('timerLabel');
     if (label && currentTabDay) {
       const sub = planSubtitles[currentTabDay] || '';
-      label.textContent = '· Treino ' + currentTabDay + (sub ? ' — ' + sub : '') + (pauseStartedAt ? ' · Pausado' : '');
+      label.textContent = '· Treino ' + currentTabDay + (sub ? ' · ' + sub : '') + (pauseStartedAt ? ' · Pausado' : '');
     }
     // Adicionar botão encerrar no final do conteúdo do dia
     appendEndButton();

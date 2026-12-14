@@ -33,7 +33,7 @@ const MODEL = 'claude-opus-5-5';
 // Mudou o texto de um prompt ou o formato da resposta? Suba a versão: isso
 // invalida o cache das respostas antigas.
 const PROMPT_VERSION = 'v1'; // análise das fotos
-const TREINO_VERSION = 'v3'; // treino: separada para não invalidar as análises já feitas
+const TREINO_VERSION = 'v4'; // treino: separada para não invalidar as análises já feitas
 // Chamadas reais à IA por professor por mês (cache não conta). Owner não tem limite.
 const MONTHLY_LIMIT = 60;
 const HISTORY_DAYS = 84; // 12 semanas de histórico
@@ -341,7 +341,7 @@ const TREINO_SCHEMA = {
   additionalProperties: false,
   required: ['titulo', 'justificativa', 'dias', 'sequencia_ciclica'],
   properties: {
-    titulo: { type: 'string' },
+    titulo: { type: 'string', description: 'Nome curto da ficha (2 a 5 palavras), só com palavras. Ex.: "Hipertrofia com foco em costas".' },
     justificativa: {
       type: 'object',
       description: 'Só para o professor. Texto puro em todos os campos: sem markdown, sem listas dentro de um campo.',
@@ -377,7 +377,7 @@ const TREINO_SCHEMA = {
         required: ['chave', 'subtitulo', 'exercicios'],
         properties: {
           chave: { type: 'string', enum: [...DAYS, ...LETTERS] },
-          subtitulo: { type: 'string', description: 'Ex.: "Peito e tríceps", "Inferiores — ênfase posterior".' },
+          subtitulo: { type: 'string', description: 'Ex.: "Peito e tríceps", "Pernas com foco em posterior".' },
           exercicios: {
             type: 'array',
             items: {
@@ -441,6 +441,7 @@ Regras:
 - Tipos de série: "aquec" (aquecimento), "feeder" (preparatória, carga intermediária), "hard" (série válida pesada), "série" (série comum), "ativação", "cardio" (para cardio, "reps" é o tempo).
 - Cada exercício precisa de pelo menos 1 série.
 - Modo semanal: "chave" é o dia da semana; inclua só os dias com treino. Modo cíclico: "chave" é a letra (A, B, C...), e "sequencia_ciclica" traz a ordem com os descansos ("rest").
+- "titulo" e "subtitulo" aparecem para o aluno: escreva como um personal anotaria à mão, curto e simples, com palavras do dia a dia. Nunca use travessão, hífen separando partes, dois pontos, barra, parênteses, aspas, emoji ou Iniciais Maiúsculas Em Tudo. Evite termos grandiosos ou de marketing ("otimizado", "estratégico", "definitivo", "jornada", "potencialize"). Não cite IA nem rascunho.
 - "observacao" dos exercícios e das séries é lida pelo aluno: dicas curtas e práticas. Nunca copie as observações privadas do professor para esses campos.
 - "justificativa" é só para o professor e aparece na tela em blocos. Frases curtas e diretas, sem repetir a mesma informação em dois campos.
 - Quando vier um RASCUNHO ATUAL com um pedido de ajuste, devolva o treino completo já alterado. Mude só o que o pedido exige e mantenha o resto exatamente igual (exercícios, ordem, séries, cargas, descansos, observações). Não desfaça os ajustes anteriores. O pedido do professor vale mais que as suas escolhas; se ele entrar em conflito com uma lesão ou restrição, atenda da forma mais segura e avise em "ajustes".

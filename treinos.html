@@ -897,12 +897,32 @@ function setIABusy(on, text) {
   document.getElementById('iaAjusteStatus').textContent = text || '';
 }
 
+// Título e subtítulo aparecem para o aluno e não podem ter cara de texto de IA
+// (travessão, dois pontos, emoji, aspas). O prompt já pede isso; aqui é a
+// garantia. Faixa de números vira "8 a 10"; hífen dentro de palavra fica.
+function tituloNatural(texto) {
+  return String(texto || '')
+    .replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, '')
+    .replace(/["“”*#`_]/g, '')
+    .replace(/(\d)\s*[-–—]\s*(?=\d)/g, '$1 a ')
+    .replace(/\s*[—–|•·;]\s*|\s+-+\s+|\s*:(?!\d)\s*/g, ', ')
+    .replace(/\s+/g, ' ')
+    .replace(/(?:\s*,)+/g, ',')
+    .replace(/^[\s,.-]+|[\s,.-]+$/g, '');
+}
+
+function limparTitulosIA(t) {
+  t.title = tituloNatural(t.title) || 'Treino';
+  Object.keys(t.subtitles || {}).forEach(k => { t.subtitles[k] = tituloNatural(t.subtitles[k]); });
+  return t;
+}
+
 // Grava o treino como rascunho inativo. "Outra versão" e "Ajustar" atualizam o
 // mesmo rascunho, para não acumular cópias no histórico. O filtro is_active
 // protege um rascunho que o professor já tenha ativado: aí nasce outro.
 async function salvarRascunhoIA(t) {
   const payload = {
-    title: 'Rascunho IA — ' + (t.title || 'Treino'),
+    title: t.title || 'Treino',
     structure: t.structure,
     subtitles: t.subtitles || {},
     mode: t.mode,
@@ -952,7 +972,7 @@ function renderJustificativa(j) {
 function mostrarResultadoIA(titulo, nota) {
   document.getElementById('iaForm').style.display = 'none';
   document.getElementById('iaResult').style.display = '';
-  document.getElementById('iaResultTitle').textContent = titulo + ' — salvo como inativo.';
+  document.getElementById('iaResultTitle').textContent = titulo + ' (salvo como inativo)';
   document.getElementById('iaResultNote').textContent = nota;
   document.getElementById('iaJust').innerHTML = renderJustificativa(iaTreino.justificativa);
   document.getElementById('iaFicha').innerHTML = renderPlanDays(iaTreino);
@@ -976,7 +996,7 @@ async function ajustarComIA() {
       ajuste: { treino, pedidos: [...iaPedidos, pedido] },
     });
     if (!res.treino || !res.ajustado) throw new Error('A IA não devolveu o treino ajustado.');
-    const titulo = await salvarRascunhoIA(res.treino);
+    const titulo = await salvarRascunhoIA(limparTitulosIA(res.treino));
     iaTreino = res.treino;
     iaPedidos.push(pedido);
     campo.value = '';
@@ -1025,7 +1045,7 @@ async function gerarComIA(outraVersao) {
     if (!res.treino) throw new Error('A IA não devolveu um treino.');
 
     setIABusy(true, 'Salvando o rascunho...');
-    const titulo = await salvarRascunhoIA(res.treino);
+    const titulo = await salvarRascunhoIA(limparTitulosIA(res.treino));
     iaTreino = res.treino;
     iaOpcoes = opcoes;
     iaPedidos = [];
