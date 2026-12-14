@@ -431,8 +431,11 @@
     }
     .rest-controls button:active { opacity: 0.6; }
     .rest-controls .rest-main-btn { border-color: var(--accent); color: var(--accent); }
+    .rest-footer { display: flex; gap: 8px; margin-top: 10px; }
+    #restMinBtn { color: var(--accent); }
+    .rest-modal.done #restMinBtn { display: none; }
     .rest-close-btn {
-      width: 100%; margin-top: 10px; background: none; border: none;
+      flex: 1; background: none; border: none;
       color: var(--text-muted3); font-size: var(--fs-md); font-weight: 600;
       padding: 10px; cursor: pointer;
     }
@@ -534,11 +537,35 @@
     .summary-line .d { color: var(--text-muted2); }
     .summary-line .d.up { color: var(--success-light); }
     .summary-line .d.down { color: var(--error); }
+    .share-open-btn {
+      width: 100%; margin-top: 18px; padding: 12px; border-radius: 10px; cursor: pointer;
+      background: none; border: 1px solid var(--accent); color: var(--accent);
+      font-size: var(--fs-lg); font-weight: 700;
+    }
+    .share-open-btn[hidden] { display: none; }
+    .share-open-btn:active { opacity: 0.6; }
+    .share-modal { z-index: 2100; }
+    .share-preview {
+      max-height: 60vh; overflow-y: auto; margin-bottom: 16px;
+      border: 1px solid var(--border); border-radius: 12px;
+    }
+    /* Quadriculado atrás da imagem sem fundo, como nos editores de foto */
+    .share-preview.vazado {
+      background: repeating-conic-gradient(#4a4f55 0% 25%, #3a3e43 0% 50%) 0 0 / 24px 24px;
+    }
+    .share-styles { display: flex; gap: 8px; margin-bottom: 12px; }
+    .share-styles button {
+      flex: 1; padding: 10px 4px; border-radius: 10px; cursor: pointer;
+      background: var(--bg-input); border: 1px solid var(--border); color: var(--text-muted);
+      font-size: var(--fs-sm); font-weight: 700;
+    }
+    .share-styles button.selected { border-color: var(--accent); color: var(--accent); }
+    .share-preview canvas { display: block; width: 100%; height: auto; }
     .summary-divider { border: none; border-top: 1px solid var(--border-light); margin: 20px 0 16px; }
     .summary-given { font-size: var(--fs-sm); color: var(--text-muted); margin-bottom: 16px; }
     .summary-given strong { color: var(--accent); font-size: var(--fs-lg); }
     .summary-given p { margin-top: 6px; color: var(--text); white-space: pre-wrap; }
-    .see-summary-row { display: flex; padding: 0 16px; margin-top: 4px; }
+    .see-summary-row { display: flex; gap: 8px; padding: 0 16px; margin-top: 4px; }
     .rating-modal-content h3 { font-size: var(--fs-xl); color: var(--text); margin-bottom: 4px; }
     .rating-modal-sub { font-size: var(--fs-sm); color: var(--text-muted3); margin-bottom: 16px; }
     .rating-scale { display: flex; gap: 8px; margin-bottom: 16px; }
@@ -1233,6 +1260,7 @@
         <div class="summary-sub" id="summarySub"></div>
       </div>
       <div id="summaryBody"></div>
+      <button type="button" class="share-open-btn" id="summaryShareBtn" onclick="openShareModal(ratingSessionId)" hidden>Compartilhar treino</button>
       <hr class="summary-divider">
       <div class="summary-given" id="summaryGiven" style="display:none;"></div>
       <div id="ratingForm">
@@ -1250,6 +1278,25 @@
       </div>
       <div class="rating-actions">
         <button class="rating-save-btn" id="summaryDoneBtn" onclick="submitRating()">Concluir</button>
+      </div>
+    </div>
+  </div>
+  <!-- Imagem do treino para compartilhar (desenho em share-card.js) -->
+  <div class="rating-modal share-modal" id="shareModal">
+    <div class="rating-modal-content">
+      <button class="summary-close" onclick="closeShareModal()" aria-label="Fechar">✕</button>
+      <div class="summary-head"><h3>Compartilhar treino</h3></div>
+      <div class="summary-loading" id="shareStatus"></div>
+      <div class="share-styles" id="shareStyles">
+        <button type="button" data-estilo="simples" onclick="setShareStyle('simples')">Simples</button>
+        <button type="button" data-estilo="foto" onclick="pickSharePhoto()">Com foto</button>
+        <button type="button" data-estilo="transparente" onclick="setShareStyle('transparente')">Sem fundo</button>
+      </div>
+      <input type="file" id="sharePhoto" accept="image/*" hidden onchange="useSharePhoto(this)">
+      <div class="share-preview" id="sharePreview"><canvas id="shareCanvas" role="img" aria-label="Imagem com o resumo do treino"></canvas></div>
+      <div class="rating-actions" id="shareActions">
+        <button class="rating-skip-btn" onclick="downloadShareImage()">Baixar imagem</button>
+        <button class="rating-save-btn" id="shareSendBtn" onclick="sendShareImage()">Compartilhar</button>
       </div>
     </div>
   </div>
@@ -1318,7 +1365,8 @@
   </div>
 
   <!-- Cronômetro de descanso (r=96 → circunferência 603.19, usada no JS) -->
-  <!-- Sem fechar por toque no fundo: so o botao Fechar encerra a contagem. -->
+  <!-- Sem fechar por toque no fundo: so o botao Fechar encerra a contagem.
+       Minimizar deixa a contagem correndo na pilula (rest-timer.js). -->
   <div class="rest-modal" id="restModal">
     <div class="rest-modal-sheet">
       <div class="rest-modal-title">Descanso</div>
@@ -1340,7 +1388,10 @@
         <button type="button" class="rest-main-btn" id="restMainBtn" onclick="restToggle()">Pausar</button>
         <button type="button" onclick="restAdjust(15)">+15s</button>
       </div>
-      <button type="button" class="rest-close-btn" onclick="closeRestTimer()">Fechar</button>
+      <div class="rest-footer">
+        <button type="button" class="rest-close-btn" id="restMinBtn" onclick="minimizeRestTimer()">Minimizar</button>
+        <button type="button" class="rest-close-btn" onclick="closeRestTimer()">Fechar</button>
+      </div>
       <div class="rest-modal-note" id="restModalNote"></div>
     </div>
   </div>
@@ -1350,6 +1401,10 @@
 <!-- Cálculos compartilhados com as telas do professor (toLocalISO, e1rm,
      helpers de cardio, janela dos gráficos). Não puxa nada da rede. -->
 <script src="/metrics.js"></script>
+<!-- Apito, contagem guardada e pílula do descanso (comum às telas do aluno). -->
+<script src="/rest-timer.js"></script>
+<!-- Desenho da imagem do treino para compartilhar. -->
+<script src="/share-card.js"></script>
 <script>
 // === Estado global ===
 function showLoading() { document.getElementById('loadingOverlay').classList.remove('hidden'); }
@@ -1361,6 +1416,7 @@ let planSubtitles = {};       // subtítulos por dia/letra
 let planCycleSequence = [];   // sequência do ciclo (ex: ['A','B','rest','C'])
 let cyclicPosition = 0;       // posição atual na sequência (derivada do último log)
 let activePlanId = null;      // id do treino ativo — escopo do histórico do aluno
+let shareProfile = { name: '', gym: '' }; // assinatura da imagem de compartilhar
 let planScoped = false;       // false enquanto a migration 30 não rodou (fallback)
 
 // === Escopo do histórico ===
@@ -2678,93 +2734,6 @@ function restToSeconds(raw) {
   return 0;
 }
 
-function formatRestClock(seconds) {
-  const s = Math.max(0, Math.ceil(seconds));
-  return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
-}
-
-// Preferências (som, vibração, tela ligada, começar sozinho) — ficam em
-// config.html. Padrão ligado: só o valor '0' desliga.
-const REST_PREF_KEYS = { sound: 'rest-timer-sound', vibrate: 'rest-timer-vibrate', screen: 'rest-timer-screen', auto: 'rest-timer-auto' };
-function restPref(key) {
-  try { return localStorage.getItem(REST_PREF_KEYS[key]) !== '0'; } catch (e) { return true; }
-}
-
-// --- Apito (Web Audio, sem arquivo de áudio) ---------------------------
-// Sopro = ruído filtrado; a "bolinha" do apito = vibrato rápido no tom.
-let restAudioCtx = null;
-let restNoiseBuffer = null;
-
-function restEnsureAudio() {
-  try {
-    const Ctx = window.AudioContext || window.webkitAudioContext;
-    if (!Ctx) return null;
-    if (!restAudioCtx) restAudioCtx = new Ctx();
-    // iOS/Chrome só liberam áudio dentro de um gesto do usuário — este
-    // resume roda no mesmo toque que abriu o cronômetro.
-    if (restAudioCtx.state === 'suspended') restAudioCtx.resume();
-    return restAudioCtx;
-  } catch (e) { return null; }
-}
-
-function restGetNoise(ctx) {
-  if (restNoiseBuffer) return restNoiseBuffer;
-  const len = Math.floor(ctx.sampleRate * 0.8);
-  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-  const data = buf.getChannelData(0);
-  for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
-  restNoiseBuffer = buf;
-  return buf;
-}
-
-function restWhistleBlast(ctx, t0, dur) {
-  const master = ctx.createGain();
-  master.connect(ctx.destination);
-  master.gain.setValueAtTime(0.0001, t0);
-  master.gain.exponentialRampToValueAtTime(0.45, t0 + 0.02);
-  master.gain.setValueAtTime(0.45, t0 + Math.max(0.04, dur - 0.06));
-  master.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-
-  const osc = ctx.createOscillator();
-  osc.type = 'sine';
-  osc.frequency.setValueAtTime(2350, t0);
-  const vibrato = ctx.createOscillator();
-  vibrato.frequency.value = 38;
-  const vibratoGain = ctx.createGain();
-  vibratoGain.gain.value = 120;
-  vibrato.connect(vibratoGain);
-  vibratoGain.connect(osc.frequency);
-  const oscGain = ctx.createGain();
-  oscGain.gain.value = 0.55;
-  osc.connect(oscGain);
-  oscGain.connect(master);
-
-  const noise = ctx.createBufferSource();
-  noise.buffer = restGetNoise(ctx);
-  noise.loop = true;
-  const bp = ctx.createBiquadFilter();
-  bp.type = 'bandpass';
-  bp.frequency.value = 2400;
-  bp.Q.value = 5;
-  const noiseGain = ctx.createGain();
-  noiseGain.gain.value = 0.22;
-  noise.connect(bp);
-  bp.connect(noiseGain);
-  noiseGain.connect(master);
-
-  osc.start(t0); vibrato.start(t0); noise.start(t0);
-  osc.stop(t0 + dur); vibrato.stop(t0 + dur); noise.stop(t0 + dur);
-}
-
-function restPlayWhistle() {
-  const ctx = restEnsureAudio();
-  if (!ctx) return;
-  const now = ctx.currentTime + 0.02;
-  restWhistleBlast(ctx, now, 0.16);
-  restWhistleBlast(ctx, now + 0.24, 0.16);
-  restWhistleBlast(ctx, now + 0.48, 0.55);
-}
-
 // --- Tela ligada durante o descanso ------------------------------------
 let restWakeLock = null;
 
@@ -2786,7 +2755,7 @@ function restReleaseWakeLock() {
 
 // --- Contagem ----------------------------------------------------------
 const REST_RING_CIRCUMFERENCE = 603.19; // 2πr, r=96 (igual ao SVG)
-let restState = null;    // { total, endsAt, restante, pausado, concluido, btn }
+let restState = null;    // { total, endsAt, restante, pausado, concluido, btn, label, minimizado }
 let restRafId = null;
 let restBackstop = null; // em segundo plano o rAF congela; o interval garante o fim
 
@@ -2802,8 +2771,12 @@ function openRestTimer(seconds, label, btn) {
     restante: total,
     pausado: false,
     concluido: false,
-    btn: btn || null
+    btn: btn || null,
+    label: label || '',
+    minimizado: false
   };
+  restMiniHide();
+  restStore(restState);
   if (btn) btn.classList.add('running');
 
   const modal = document.getElementById('restModal');
@@ -2819,6 +2792,46 @@ function openRestTimer(seconds, label, btn) {
   restStartRunners();
   restRequestWakeLock();
 }
+
+// A contagem segue na pílula, e o aluno usa o resto do app à vontade.
+function minimizeRestTimer() {
+  if (!restState || restState.concluido) { closeRestTimer(); return; }
+  restState.minimizado = true;
+  document.getElementById('restModal').classList.remove('show');
+  restRender();
+}
+
+function expandRestTimer() {
+  if (!restState) { restMiniHide(); return; }
+  if (restState.concluido) { closeRestTimer(); return; }
+  restState.minimizado = false;
+  restMiniHide();
+  document.getElementById('restModal').classList.add('show');
+  restRender();
+}
+
+// Voltou de outra tela (ou recarregou) com o descanso correndo: continua de
+// onde está. Pelo toque na pílula (#descanso) já abre o cronômetro grande.
+function restoreRestTimer() {
+  const abrir = location.hash === '#descanso';
+  if (abrir) history.replaceState(history.state, '', location.pathname + location.search);
+  const s = restStored();
+  if (!s) return;
+  restState = Object.assign(s, { concluido: false, btn: null, minimizado: !abrir });
+  document.getElementById('restModalSub').textContent = s.label || '';
+  document.getElementById('restOf').textContent = 'de ' + formatRestClock(s.total);
+  document.getElementById('restMainBtn').textContent = s.pausado ? 'Retomar' : 'Pausar';
+  document.addEventListener('click', restEnsureAudio, { once: true });
+  if (abrir) document.getElementById('restModal').classList.add('show');
+  restRender();
+  if (!s.pausado) { restStartRunners(); restRequestWakeLock(); }
+}
+
+// Cache do navegador: se o descanso terminou em outra tela, some sem apitar
+// de novo.
+window.addEventListener('pageshow', (e) => {
+  if (e.persisted && restState && !restStored()) closeRestTimer();
+});
 
 function restStartRunners() {
   const loop = () => {
@@ -2853,6 +2866,7 @@ function restRender() {
   );
   modal.classList.toggle('warning', !restState.concluido && !restState.pausado && restante <= 5);
   modal.classList.toggle('paused', restState.pausado);
+  if (restState.minimizado) restMiniShow(restState, expandRestTimer);
 }
 
 function restFinish() {
@@ -2860,6 +2874,7 @@ function restFinish() {
   restState.concluido = true;
   restClearRunners();
   restReleaseWakeLock();
+  restStore(null);
   const modal = document.getElementById('restModal');
   modal.classList.remove('warning', 'paused');
   modal.classList.add('done');
@@ -2868,9 +2883,11 @@ function restFinish() {
   document.getElementById('restMainBtn').textContent = 'Repetir';
   if (restState.btn) restState.btn.classList.remove('running');
   restRender();
-  if (restPref('sound')) restPlayWhistle();
-  if (restPref('vibrate') && navigator.vibrate) {
-    try { navigator.vibrate([220, 120, 220, 120, 500]); } catch (e) {}
+  restAlert();
+  // Minimizado, o aviso some sozinho: não há nada para o aluno fechar.
+  if (restState.minimizado) {
+    const acabou = restState;
+    setTimeout(() => { if (restState === acabou) closeRestTimer(); }, 10000);
   }
 }
 
@@ -2893,6 +2910,7 @@ function restToggle() {
     restClearRunners();
     restReleaseWakeLock();
   }
+  restStore(restState);
   restRender();
 }
 
@@ -2909,6 +2927,7 @@ function restAdjust(delta) {
   restState.total = Math.max(restState.total, novo);
   if (!restState.pausado) restState.endsAt = Date.now() + novo * 1000;
   document.getElementById('restOf').textContent = 'de ' + formatRestClock(restState.total);
+  restStore(restState);
   restRender();
 }
 
@@ -2917,6 +2936,8 @@ function closeRestTimer() {
   restReleaseWakeLock();
   if (restState && restState.btn) restState.btn.classList.remove('running');
   restState = null;
+  restStore(null);
+  restMiniHide();
   document.getElementById('restModal').classList.remove('show', 'warning', 'paused', 'done');
 }
 
@@ -2926,6 +2947,8 @@ document.addEventListener('visibilitychange', () => {
     restRequestWakeLock();
   }
 });
+
+restoreRestTimer();
 
 // === Notas toggle ===
 function toggleNote(id) {
@@ -3429,7 +3452,8 @@ function appendDoneMessage() {
   if (todaySessionId) {
     const sumRow = document.createElement('div');
     sumRow.className = 'see-summary-row';
-    sumRow.innerHTML = `<button class="end-workout-btn" onclick="openRatingModal('${todaySessionId}')">Ver resumo</button>`;
+    sumRow.innerHTML = `<button class="end-workout-btn" onclick="openRatingModal('${todaySessionId}')">Ver resumo</button>` +
+      `<button class="end-workout-btn" onclick="openShareModal('${todaySessionId}')">Compartilhar</button>`;
     dayEl.appendChild(sumRow);
   }
   const restartRow = document.createElement('div');
@@ -3622,6 +3646,7 @@ async function stopWorkoutSession() {
   }
 
   if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+  closeRestTimer(); // descanso minimizado não faz sentido depois do treino
   sessionEndDuration = durationSeconds;
   const endedSessionId = currentSessionId;
   currentSessionId = null;
@@ -3654,6 +3679,7 @@ function openRatingModal(sessionId) {
   document.getElementById('ratingFeedback').value = '';
   document.getElementById('summarySub').textContent = '';
   document.getElementById('summaryBody').innerHTML = '<div class="summary-loading">Montando o resumo...</div>';
+  document.getElementById('summaryShareBtn').hidden = true;
   document.getElementById('summaryGiven').style.display = 'none';
   document.getElementById('ratingForm').style.display = '';
   document.getElementById('summaryDoneBtn').textContent = 'Concluir';
@@ -3677,46 +3703,57 @@ function deltaHtml(diff, text, good) {
   return `<div class="d${cls}">${diff > 0 ? '↑' : '↓'} ${text}</div>`;
 }
 
+// Busca a sessão, as séries do dia e a última vez do mesmo treino. Usado pelo
+// resumo e pela imagem de compartilhar.
+async function fetchWorkoutSummary(sessionId) {
+  // A última série marcada pode ainda estar no autosave: grava antes de contar.
+  await flushAutosaves(null, { quiet: true });
+  const { data: session, error } = await _sb.from('workout_sessions')
+    .select('weekday, started_at, duration_seconds, rating, feedback_text')
+    .eq('id', sessionId)
+    .single();
+  if (error) throw error;
+
+  const key = session.weekday;
+  const date = toLocalISO(new Date(session.started_at));
+  // Hoje, a última vez do mesmo treino (séries) e a duração dessa vez.
+  const [todayRes, prevRes, prevSessRes, skipRes] = await Promise.all([
+    scopeToPlan(_sb.from('workout_logs').select('exercise_name, set_number, set_type, weight, reps, duration_minutes')
+      .eq('student_id', studentId).eq('weekday', key).eq('session_date', date)),
+    scopeToPlan(_sb.from('workout_logs').select('exercise_name, set_number, set_type, weight, reps, duration_minutes, session_date')
+      .eq('student_id', studentId).eq('weekday', key).lt('session_date', date))
+      .order('session_date', { ascending: false }).limit(200),
+    scopeToPlan(_sb.from('workout_sessions').select('duration_seconds')
+      .eq('student_id', studentId).eq('weekday', key).lt('started_at', date + 'T00:00:00' + TZ)
+      .not('duration_seconds', 'is', null))
+      .order('started_at', { ascending: false }).limit(1),
+    scopeToPlan(_sb.from('exercise_skips').select('exercise_name')
+      .eq('student_id', studentId).eq('weekday', key).eq('session_date', date))
+  ]);
+  if (todayRes.error) throw todayRes.error;
+
+  const prevAll = prevRes.data || [];
+  const prevDate = prevAll.length ? prevAll[0].session_date : null;
+  const prevRows = prevAll.filter(r => r.session_date === prevDate);
+  const prevDur = prevSessRes.data && prevSessRes.data[0] ? prevSessRes.data[0].duration_seconds : null;
+  const rows = todayRes.data || [];
+  const feitos = new Set(rows.map(x => x.exercise_name));
+  return {
+    session, key, date, prevDate, prevDur, rows,
+    pulados: (skipRes.data || []).map(x => x.exercise_name).filter(n => !feitos.has(n)),
+    r: workoutSummary(rows, prevRows),
+    dur: session.duration_seconds || 0
+  };
+}
+
 async function loadWorkoutSummary(sessionId) {
   const body = document.getElementById('summaryBody');
   try {
-    // A última série marcada pode ainda estar no autosave: grava antes de contar.
-    await flushAutosaves(null, { quiet: true });
-    const { data: session, error } = await _sb.from('workout_sessions')
-      .select('weekday, started_at, duration_seconds, rating, feedback_text')
-      .eq('id', sessionId)
-      .single();
-    if (error) throw error;
+    const { session, key, date, prevDate, prevDur, pulados, r, dur } = await fetchWorkoutSummary(sessionId);
     if (ratingSessionId !== sessionId) return; // modal fechado/reaberto no meio
-
-    const key = session.weekday;
-    const date = toLocalISO(new Date(session.started_at));
     const hora = new Date(session.started_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
     document.getElementById('summarySub').textContent = `${workoutLabel(key)} · ${fmtDM(date)} às ${hora}`;
-
-    // Hoje, a última vez do mesmo treino (séries) e a duração dessa vez.
-    const [todayRes, prevRes, prevSessRes, skipRes] = await Promise.all([
-      scopeToPlan(_sb.from('workout_logs').select('exercise_name, set_number, set_type, weight, reps, duration_minutes')
-        .eq('student_id', studentId).eq('weekday', key).eq('session_date', date)),
-      scopeToPlan(_sb.from('workout_logs').select('exercise_name, set_number, set_type, weight, reps, duration_minutes, session_date')
-        .eq('student_id', studentId).eq('weekday', key).lt('session_date', date))
-        .order('session_date', { ascending: false }).limit(200),
-      scopeToPlan(_sb.from('workout_sessions').select('duration_seconds')
-        .eq('student_id', studentId).eq('weekday', key).lt('started_at', date + 'T00:00:00' + TZ)
-        .not('duration_seconds', 'is', null))
-        .order('started_at', { ascending: false }).limit(1),
-      scopeToPlan(_sb.from('exercise_skips').select('exercise_name')
-        .eq('student_id', studentId).eq('weekday', key).eq('session_date', date))
-    ]);
-    if (todayRes.error) throw todayRes.error;
-    if (ratingSessionId !== sessionId) return;
-
-    const prevAll = prevRes.data || [];
-    const prevDate = prevAll.length ? prevAll[0].session_date : null;
-    const prevRows = prevAll.filter(r => r.session_date === prevDate);
-    const prevDur = prevSessRes.data && prevSessRes.data[0] ? prevSessRes.data[0].duration_seconds : null;
-    const r = workoutSummary(todayRes.data || [], prevRows);
-    const dur = session.duration_seconds || 0;
+    document.getElementById('summaryShareBtn').hidden = r.sets === 0;
 
     let html = '<div class="summary-stats">';
     html += `<div class="summary-stat"><div class="v">${formatDurationHM(dur)}</div><div class="l">tempo</div>` +
@@ -3758,8 +3795,6 @@ async function loadWorkoutSummary(sessionId) {
 
     if (r.sets === 0) html = '<div class="summary-loading">Nenhuma série registrada neste treino.</div>';
 
-    const feitos = new Set((todayRes.data || []).map(x => x.exercise_name));
-    const pulados = (skipRes.data || []).map(x => x.exercise_name).filter(n => !feitos.has(n));
     if (pulados.length) {
       html += '<div class="summary-section"><div class="summary-section-title">Pulados hoje</div>' +
         `<div class="summary-line">${esc(pulados.join(', '))}</div></div>`;
@@ -3779,6 +3814,127 @@ async function loadWorkoutSummary(sessionId) {
     console.log('Erro ao montar resumo:', e);
     if (ratingSessionId === sessionId) body.innerHTML = '<div class="summary-loading">Não foi possível carregar o resumo agora.</div>';
   }
+}
+
+// === Compartilhar o treino como imagem ===
+// A imagem fica pronta ao abrir a janela: o celular só aceita abrir a folha de
+// compartilhar dentro do toque, e gerar nessa hora passaria do tempo.
+let shareFile = null;
+let shareSessionId = null;
+let shareData = null;   // dados prontos para desenhar
+let shareStyle = 'simples';
+let shareBitmap = null; // foto escolhida; fica só no aparelho
+let shareDrawn = 0;     // descarta a imagem de um estilo já trocado
+
+async function openShareModal(sessionId) {
+  if (!sessionId) return;
+  shareSessionId = sessionId;
+  shareFile = null;
+  const status = document.getElementById('shareStatus');
+  const mostra = (pronto, texto) => {
+    status.textContent = texto || '';
+    status.style.display = pronto ? 'none' : '';
+    document.getElementById('sharePreview').style.display = pronto ? '' : 'none';
+    document.getElementById('shareActions').style.display = pronto ? '' : 'none';
+    document.getElementById('shareStyles').style.display = pronto ? '' : 'none';
+  };
+  mostra(false, 'Montando a imagem...');
+  document.getElementById('shareModal').classList.add('show');
+  try {
+    const { key, date, rows, r, dur } = await fetchWorkoutSummary(sessionId);
+    if (shareSessionId !== sessionId) return;
+    const ordem = (WORKOUT[key] || []).map(ex => ex.name);
+    const exercises = shareExercises(rows, ordem, r.improved.map(p => p.exercise));
+    if (!exercises.length) { mostra(false, 'Nenhuma série registrada neste treino.'); return; }
+    const nome = planMode === 'cyclic' ? 'Treino ' + key : 'Treino de ' + key;
+    const stats = [{ v: formatDurationHM(dur), l: 'tempo' }];
+    if (r.volume > 0) stats.push({ v: fmtNum(Math.round(r.volume)) + ' kg', l: 'volume total' });
+    else if (r.cardio > 0) stats.push({ v: formatMinutes(r.cardio), l: 'cardio' });
+    stats.push({ v: String(exercises.length), l: exercises.length === 1 ? 'exercício' : 'exercícios' });
+    shareData = {
+      kicker: planSubtitles[key] ? nome : 'Treino concluído',
+      title: planSubtitles[key] || nome,
+      date: new Date(date + 'T12:00:00').toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' }),
+      name: shareProfile.name,
+      gym: shareProfile.gym,
+      stats, exercises
+    };
+    await renderShareImage();
+    if (shareSessionId !== sessionId) return;
+    mostra(true);
+  } catch (e) {
+    console.log('Erro ao montar imagem:', e);
+    if (shareSessionId === sessionId) mostra(false, 'Não foi possível montar a imagem agora.');
+  }
+}
+
+async function renderShareImage() {
+  const vez = ++shareDrawn;
+  shareFile = null;
+  const canvas = document.getElementById('shareCanvas');
+  drawShareCard(canvas, shareData, shareStyle, shareBitmap);
+  document.querySelectorAll('#shareStyles button').forEach(b => b.classList.toggle('selected', b.dataset.estilo === shareStyle));
+  const preview = document.getElementById('sharePreview');
+  preview.classList.toggle('vazado', shareStyle === 'transparente');
+  preview.scrollTop = 0;
+  const blob = await new Promise(ok => canvas.toBlob(ok, 'image/png'));
+  if (!blob) throw new Error('imagem não gerada');
+  if (vez !== shareDrawn) return;
+  shareFile = new File([blob], 'treino.png', { type: 'image/png' });
+  // Navegador que não compartilha arquivo (desktop): fica só o Baixar.
+  document.getElementById('shareSendBtn').style.display =
+    navigator.canShare && navigator.canShare({ files: [shareFile] }) ? '' : 'none';
+}
+
+function setShareStyle(estilo) {
+  shareStyle = estilo;
+  renderShareImage().catch(e => console.log('Erro ao montar imagem:', e));
+}
+
+// Sempre abre a galeria: tocar de novo em "Com foto" serve para trocar a foto.
+function pickSharePhoto() {
+  document.getElementById('sharePhoto').click();
+}
+
+async function useSharePhoto(input) {
+  const file = input.files && input.files[0];
+  input.value = ''; // permite escolher a mesma foto de novo
+  if (!file) return;
+  try {
+    shareBitmap = await createImageBitmap(file);
+    setShareStyle('foto');
+  } catch (e) {
+    alert('Não foi possível abrir essa foto. Tente outra.');
+  }
+}
+
+function closeShareModal() {
+  document.getElementById('shareModal').classList.remove('show');
+  shareSessionId = null;
+  shareStyle = 'simples';
+  if (shareBitmap) { shareBitmap.close(); shareBitmap = null; }
+}
+
+async function sendShareImage() {
+  if (!shareFile) return;
+  try {
+    await navigator.share({ files: [shareFile] });
+  } catch (e) {
+    // AbortError: o aluno fechou a folha de compartilhar, não é falha.
+    if (e && e.name !== 'AbortError') downloadShareImage();
+  }
+}
+
+function downloadShareImage() {
+  if (!shareFile) return;
+  const url = URL.createObjectURL(shareFile);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = shareFile.name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
 function closeRatingModal() {
@@ -3972,10 +4128,11 @@ function drawerGo(destino) {
 // Cada janela por cima da tela, da mais alta para a mais baixa. O voltar do
 // Android (e o ESC) fecha só a de cima, em vez de sair do app no meio do
 // treino. O cronômetro de descanso fica de fora do toque fora de propósito
-// (um toque sem querer zeraria a contagem), mas o voltar fecha ele também.
+// (um toque sem querer zeraria a contagem); o voltar só minimiza.
 const OVERLAYS = [
+  { el: () => document.getElementById('shareModal'),   close: () => closeShareModal(),   tapOut: true },
   { el: () => document.getElementById('logoutModal'),  close: () => closeLogoutModal(),  tapOut: true },
-  { el: () => document.getElementById('restModal'),    close: () => closeRestTimer(),    tapOut: false },
+  { el: () => document.getElementById('restModal'),    close: () => minimizeRestTimer(), tapOut: false },
   { el: () => document.getElementById('videoModal'),   close: () => closeVideoModal(),   tapOut: true },
   { el: () => document.getElementById('historyModal'), close: () => closeHistoryModal(), tapOut: true },
   { el: () => document.getElementById('notesModal'),   close: () => closeNotesModal(),   tapOut: false }, // já tem o seu
@@ -4334,6 +4491,7 @@ guard('student', {
     if (profile.gym_name) document.getElementById('gymName').textContent = profile.gym_name;
     document.getElementById('drawerName').textContent = profile.full_name || 'Menu';
     document.getElementById('drawerSub').textContent = profile.gym_name || '';
+    shareProfile = { name: profile.full_name || '', gym: profile.gym_name || '' };
     renderPlanValidity(profile.access_expires_at);
 
     // Orientações e anamnese existem mesmo sem treino cadastrado, então o menu

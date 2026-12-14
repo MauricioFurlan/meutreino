@@ -1,7 +1,7 @@
-// v5: notificações push (handlers no fim do arquivo). Trocar o nome do
+// v6: cronômetro de descanso em arquivo próprio (rest-timer.js). Trocar o nome do
 // cache é o que descarta a lista antiga no activate — sem isso o celular
 // continuaria servindo o HTML antigo.
-const CACHE_NAME = 'meutreino-v5';
+const CACHE_NAME = 'meutreino-v6';
 const urlsToCache = [
   '/login.html',
   '/index.html',
@@ -13,8 +13,11 @@ const urlsToCache = [
   '/owner.html',
   '/anotacoes.html',
   '/evolucao.html',
+  '/config.html',
   '/auth-guard.js',
   '/metrics.js',
+  '/rest-timer.js',
+  '/share-card.js',
   '/manifest.json',
   '/manifest-pro.json',
   '/icon-192.png',
