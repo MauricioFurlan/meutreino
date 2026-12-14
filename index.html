@@ -1078,6 +1078,36 @@
     }
     .focus-open-btn:active { opacity: 0.6; }
 
+    /* Pular exercício: só no treino de hoje, e só depois que o banco confirma
+       que sabe guardar o pulo (classe skips-on no html). */
+    .skip-btn { display: none; }
+    html.skips-on .today-tab .exercise-card:not(.skipped) .skip-btn {
+      display: inline-block; background: none; border: none; color: var(--text-muted2);
+      font-size: var(--fs-sm); cursor: pointer; padding: 4px 0; text-decoration: underline;
+    }
+    html.skips-on .today-tab .exercise-card.focus-mode:not(.skipped) .focus-top .skip-btn {
+      border: 1px solid var(--border); color: var(--text-muted); text-decoration: none;
+      font-size: 0.85rem; font-weight: 600; padding: 8px 14px; border-radius: 10px; margin-right: auto;
+    }
+    .skip-btn:active { opacity: 0.6; }
+    .skip-btn:disabled { opacity: 0.4; }
+    .skip-msg { display: none; }
+    .exercise-card.skipped .skip-msg {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      background: var(--bg-input); border: 1px dashed var(--border); border-radius: 10px;
+      padding: 12px 14px; font-size: var(--fs-base); color: var(--text-muted);
+    }
+    .skip-msg button {
+      background: none; border: 1px solid var(--accent); color: var(--accent); flex-shrink: 0;
+      font-size: var(--fs-sm); font-weight: 700; padding: 8px 14px; border-radius: 8px; cursor: pointer;
+    }
+    .exercise-card.skipped .exercise-name { opacity: 0.55; text-decoration: line-through; }
+    .exercise-card.skipped .set-list,
+    .exercise-card.focus-mode.skipped .set-list,
+    .exercise-card.skipped .last-line,
+    .exercise-card.skipped .rest-line { display: none; }
+    .exercise-card.focus-mode.skipped .skip-msg { margin-top: 20px; }
+
     /* Última vez: o placeholder some quando o aluno digita, esta linha não. */
     .last-line {
       font-size: var(--fs-xs); color: var(--text-muted2); margin: 0 0 8px;
@@ -1498,6 +1528,7 @@ function resetDayInputs(day) {
   const dayEl = document.getElementById('day-' + day);
   (dayEl || document).querySelectorAll(`.exercise-card[data-day="${day}"]`).forEach(card => {
     delete card.dataset.refDate;
+    card.classList.remove('skipped');
     const ll = card.querySelector('.last-line');
     if (ll) { ll.hidden = true; ll.innerHTML = ''; }
   });
@@ -1571,6 +1602,7 @@ async function loadTodayData(day) {
     // senão o salvamento automático leria a linha vazia e apagaria a série.
     await flushAutosaves(day, { quiet: true });
     resetDayInputs(day);
+    loadSkips(day);
     const sessionDate = getDateForDay(day);
     const { data, error } = await scopeToPlan(_sb.from('workout_logs')
       .select('*')
@@ -1900,13 +1932,75 @@ function confirmSet(check) {
   }
 }
 
+// === Pular exercício ===
+// O pulo fica em exercise_skips, separado das séries: em workout_logs existir
+// registro significa "treinou", e pular não pode contar como treino feito.
+async function loadSkips(day) {
+  if (!isDayToday(day)) return;
+  try {
+    const { data, error } = await scopeToPlan(_sb.from('exercise_skips')
+      .select('exercise_name')
+      .eq('student_id', studentId)
+      .eq('session_date', getTodayDate())
+      .eq('weekday', day));
+    // Sem a migration 39 a tabela não existe: o botão de pular nem aparece.
+    if (error) { console.warn('[MeuTreino] Pular exercício indisponível. Rode sql/39_exercise_skips.sql no Supabase.', error.message || error); return; }
+    document.documentElement.classList.add('skips-on');
+    (data || []).forEach(s => {
+      const card = document.querySelector(`[data-exercise="${CSS.escape(s.exercise_name)}"][data-day="${day}"]`);
+      // Série registrada vence o pulo (marcou em um aparelho, fez em outro).
+      if (card && !cardHasSets(card)) card.classList.add('skipped');
+    });
+    updateNextSet(day);
+  } catch (e) { console.log('Erro ao carregar exercícios pulados:', e); }
+}
+
+function cardHasSets(card) {
+  return [...card.querySelectorAll('.set-row:not(.set-header)')].some(rowHasValue);
+}
+
+async function skipExercise(btn) {
+  const card = btn.closest('.exercise-card');
+  if (cardHasSets(card)) {
+    showToast('Já tem série registrada. Apague os valores para pular.', true);
+    return;
+  }
+  btn.disabled = true;
+  const { error } = await _sb.from('exercise_skips').upsert(Object.assign({
+    student_id: studentId,
+    session_date: getTodayDate(),
+    weekday: card.dataset.day,
+    exercise_name: card.dataset.exercise
+  }, planStamp()), { onConflict: 'student_id,session_date,weekday,exercise_name', ignoreDuplicates: true });
+  btn.disabled = false;
+  if (error) { showToast('Não foi possível pular: ' + error.message, true); return; }
+  card.classList.add('skipped');
+  updateNextSet(card.dataset.day);
+}
+
+async function undoSkip(btn) {
+  const card = btn.closest('.exercise-card');
+  btn.disabled = true;
+  const { error } = await _sb.from('exercise_skips').delete()
+    .eq('student_id', studentId)
+    .eq('session_date', getTodayDate())
+    .eq('weekday', card.dataset.day)
+    .eq('exercise_name', card.dataset.exercise);
+  btn.disabled = false;
+  if (error) { showToast('Não foi possível desfazer: ' + error.message, true); return; }
+  card.classList.remove('skipped');
+  updateNextSet(card.dataset.day);
+}
+
 // === Ordem de execução e próxima série ===
 // No biset/triset as séries alternam entre os exercícios (A1, B1, A2, B2...);
-// fora dele é a ordem da tela.
+// fora dele é a ordem da tela. Exercício pulado fica de fora: não é próxima
+// série, não entra no progresso e não segura o "Finalizar treino".
 function executionRows(day) {
   const dayEl = document.getElementById('day-' + day);
   if (!dayEl) return [...dayRows(day)];
-  const rowsOf = (card) => [...card.querySelectorAll('.set-row:not(.set-header)')];
+  const rowsOf = (card) => card.classList.contains('skipped')
+    ? [] : [...card.querySelectorAll('.set-row:not(.set-header)')];
   const out = [];
   dayEl.querySelectorAll('.biset-wrapper, .exercise-card').forEach(el => {
     if (el.classList.contains('exercise-card')) {
@@ -1925,7 +2019,7 @@ function executionRows(day) {
 function updateNextSet(day) {
   updateWorkoutProgress();
   const rows = executionRows(day);
-  rows.forEach(r => r.classList.remove('next-set'));
+  dayRows(day).forEach(r => r.classList.remove('next-set'));
   if (!isDayToday(day)) return;
   let ultima = -1;
   rows.forEach((r, i) => { if (r.querySelector('.check-icon')?.classList.contains('done')) ultima = i; });
@@ -3094,6 +3188,7 @@ function renderExerciseCard(day, exIdx, ex) {
   // Topo do modo foco (só aparece com o card em foco): sair e navegação
   html += `<div class="focus-top">`
     + `<button type="button" class="focus-exit-btn" onclick="exitCardFocus()">Sair do foco</button>`
+    + `<button type="button" class="skip-btn" onclick="skipExercise(this)">Pular hoje</button>`
     + `<span class="focus-nav-pos"></span>`
     + `</div>`;
   // Rodapé de navegação do foco (o CSS joga ele para o fim do card)
@@ -3122,8 +3217,12 @@ function renderExerciseCard(day, exIdx, ex) {
   // a entrada do modo foco — o toque duplo segue valendo, mas ninguém o acha.
   html += `<div class="card-links">`
     + `<button class="history-btn" onclick="toggleHistory('${exName.replace(/'/g,"\\'")}', ${allCardio})">Ver histórico</button>`
+    + `<button type="button" class="skip-btn" onclick="skipExercise(this)">Pular hoje</button>`
     + `<button type="button" class="focus-open-btn" onclick="enterCardFocus(this.closest('.exercise-card'))">Modo foco</button>`
     + `</div>`;
+  // Aparece no lugar das séries quando o aluno pula o exercício
+  html += `<div class="skip-msg"><span>Você pulou este exercício hoje</span>`
+    + `<button type="button" onclick="undoSkip(this)">Desfazer</button></div>`;
   // Exercício sem série: não há o que registrar. Aviso honesto em vez de card vazio.
   if (sets.length === 0) {
     html += `<div class="no-sets">Sem séries definidas — fale com seu personal.</div>`;
@@ -3596,7 +3695,7 @@ async function loadWorkoutSummary(sessionId) {
     document.getElementById('summarySub').textContent = `${workoutLabel(key)} · ${fmtDM(date)} às ${hora}`;
 
     // Hoje, a última vez do mesmo treino (séries) e a duração dessa vez.
-    const [todayRes, prevRes, prevSessRes] = await Promise.all([
+    const [todayRes, prevRes, prevSessRes, skipRes] = await Promise.all([
       scopeToPlan(_sb.from('workout_logs').select('exercise_name, set_number, set_type, weight, reps, duration_minutes')
         .eq('student_id', studentId).eq('weekday', key).eq('session_date', date)),
       scopeToPlan(_sb.from('workout_logs').select('exercise_name, set_number, set_type, weight, reps, duration_minutes, session_date')
@@ -3605,7 +3704,9 @@ async function loadWorkoutSummary(sessionId) {
       scopeToPlan(_sb.from('workout_sessions').select('duration_seconds')
         .eq('student_id', studentId).eq('weekday', key).lt('started_at', date + 'T00:00:00' + TZ)
         .not('duration_seconds', 'is', null))
-        .order('started_at', { ascending: false }).limit(1)
+        .order('started_at', { ascending: false }).limit(1),
+      scopeToPlan(_sb.from('exercise_skips').select('exercise_name')
+        .eq('student_id', studentId).eq('weekday', key).eq('session_date', date))
     ]);
     if (todayRes.error) throw todayRes.error;
     if (ratingSessionId !== sessionId) return;
@@ -3656,6 +3757,13 @@ async function loadWorkoutSummary(sessionId) {
     }
 
     if (r.sets === 0) html = '<div class="summary-loading">Nenhuma série registrada neste treino.</div>';
+
+    const feitos = new Set((todayRes.data || []).map(x => x.exercise_name));
+    const pulados = (skipRes.data || []).map(x => x.exercise_name).filter(n => !feitos.has(n));
+    if (pulados.length) {
+      html += '<div class="summary-section"><div class="summary-section-title">Pulados hoje</div>' +
+        `<div class="summary-line">${esc(pulados.join(', '))}</div></div>`;
+    }
     body.innerHTML = html;
 
     // Já avaliado (resumo reaberto): mostra o que foi dado, sem formulário.

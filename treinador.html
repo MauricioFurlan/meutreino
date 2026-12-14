@@ -771,13 +771,22 @@ async function loadDay(day, date) {
     // Buscar logs do dia, sessão do dia e o cardio anterior em paralelo.
     // O cardio anterior é o que permite responder "melhorou ou piorou?" sem
     // abrir gráfico: 1 query só, filtrando quem tem minutos preenchidos.
-    const [data, sessionData, prevCardio] = await Promise.all([
+    const [data, sessionData, prevCardio, skipRows] = await Promise.all([
       supaFetch(`workout_logs?student_id=eq.${studentId}&session_date=eq.${date}&order=set_number.asc`),
       supaFetch(`workout_sessions?student_id=eq.${studentId}&started_at=gte.${date}T00:00:00${TZ}&started_at=lte.${date}T23:59:59${TZ}&duration_seconds=not.is.null&order=started_at.desc&limit=1`),
-      supaFetch(`workout_logs?student_id=eq.${studentId}&session_date=lt.${date}&duration_minutes=not.is.null&select=session_date,exercise_name,set_type,duration_minutes&order=session_date.desc&limit=500`)
+      supaFetch(`workout_logs?student_id=eq.${studentId}&session_date=lt.${date}&duration_minutes=not.is.null&select=session_date,exercise_name,set_type,duration_minutes&order=session_date.desc&limit=500`),
+      // Sem a migration 39 a tabela não existe: o dia abre sem essa linha.
+      supaFetch(`exercise_skips?student_id=eq.${studentId}&session_date=eq.${date}&select=exercise_name&order=created_at.asc`).catch(() => [])
     ]);
 
+    // Exercícios que o aluno marcou como pulados (e não registrou depois).
+    const pulados = [...new Set((skipRows || []).map(s => s.exercise_name))]
+      .filter(n => !(data || []).some(r => r.exercise_name === n));
+    const puladosHtml = pulados.length
+      ? `<div class="summary">Pulou no dia: <strong>${esc(pulados.join(', '))}</strong></div>` : '';
+
     if ((!data || data.length === 0) && (!sessionData || sessionData.length === 0)) {
+      if (puladosHtml) { container.innerHTML = puladosHtml; return; }
       container.innerHTML = '<div class="no-data">Sem dados registrados nesta data</div>';
       return;
     }
@@ -846,6 +855,8 @@ async function loadDay(day, date) {
         html += `<div class="summary" style="margin-top:-6px;color:#f0f0f0;font-style:italic;white-space:pre-wrap;">“${esc(session.feedback_text.trim())}”</div>`;
       }
     }
+
+    html += puladosHtml;
 
     orderedNames.forEach((name, exIdx) => {
       const sets = exercises[name];
