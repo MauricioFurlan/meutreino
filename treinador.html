@@ -775,15 +775,15 @@ async function loadDay(day, date) {
       supaFetch(`workout_logs?student_id=eq.${studentId}&session_date=eq.${date}&order=set_number.asc`),
       supaFetch(`workout_sessions?student_id=eq.${studentId}&started_at=gte.${date}T00:00:00${TZ}&started_at=lte.${date}T23:59:59${TZ}&duration_seconds=not.is.null&order=started_at.desc&limit=1`),
       supaFetch(`workout_logs?student_id=eq.${studentId}&session_date=lt.${date}&duration_minutes=not.is.null&select=session_date,exercise_name,set_type,duration_minutes&order=session_date.desc&limit=500`),
-      // Sem a migration 39 a tabela não existe: o dia abre sem essa linha.
-      supaFetch(`exercise_skips?student_id=eq.${studentId}&session_date=eq.${date}&select=exercise_name&order=created_at.asc`).catch(() => [])
+      // Sem as migrations 39 e 41 a consulta falha: o dia abre sem essa linha.
+      supaFetch(`exercise_skips?student_id=eq.${studentId}&session_date=eq.${date}&select=exercise_name,reason&order=created_at.asc`).catch(() => [])
     ]);
 
     // Exercícios que o aluno marcou como pulados (e não registrou depois).
-    const pulados = [...new Set((skipRows || []).map(s => s.exercise_name))]
-      .filter(n => !(data || []).some(r => r.exercise_name === n));
+    const pulados = (skipRows || []).filter(s => !(data || []).some(r => r.exercise_name === s.exercise_name));
     const puladosHtml = pulados.length
-      ? `<div class="summary">Pulou no dia: <strong>${esc(pulados.join(', '))}</strong></div>` : '';
+      ? `<div class="summary">Pulou no dia:${pulados.map(s =>
+          `<br><strong>${esc(s.exercise_name)}</strong>${s.reason ? ' · ' + esc(s.reason) : ''}`).join('')}</div>` : '';
 
     if ((!data || data.length === 0) && (!sessionData || sessionData.length === 0)) {
       if (puladosHtml) { container.innerHTML = puladosHtml; return; }

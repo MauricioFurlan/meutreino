@@ -1157,6 +1157,22 @@
     .exercise-card.skipped .last-line,
     .exercise-card.skipped .rest-line { display: none; }
     .exercise-card.focus-mode.skipped .skip-msg { margin-top: 20px; }
+    .skip-reason { display: block; font-size: var(--fs-sm); color: var(--text-muted2); margin-top: 2px; overflow-wrap: anywhere; }
+    .skip-reason:empty { display: none; }
+    /* Pergunta do motivo: um toque na opção já pula */
+    .skip-modal-ex { color: var(--text); font-weight: 600; font-size: var(--fs-base); margin: -6px 0 12px; }
+    .skip-options { display: grid; gap: 8px; }
+    .skip-options button {
+      text-align: left; min-height: 44px; padding: 10px 14px; border-radius: 8px; cursor: pointer;
+      background: var(--bg-input); border: 1px solid var(--border); color: var(--text); font-size: var(--fs-base);
+    }
+    .skip-options button:active { border-color: var(--accent); }
+    .skip-other { margin-top: 8px; }
+    .skip-other input {
+      width: 100%; box-sizing: border-box; padding: 12px; border-radius: 8px; margin-bottom: 8px;
+      background: var(--bg-input); border: 1px solid var(--accent); color: var(--text); font-size: 16px;
+    }
+    .skip-other .rating-save-btn { width: 100%; }
 
     /* Última vez: o placeholder some quando o aluno digita, esta linha não. */
     .last-line {
@@ -1345,6 +1361,23 @@
       <p style="color:var(--text-muted);font-size:var(--fs-base);">Tem certeza que deseja sair?</p>
       <button class="save-btn" style="margin-top:16px;" onclick="doLogout()">Sair</button>
       <button class="history-modal-close" onclick="closeLogoutModal()">Cancelar</button>
+    </div>
+  </div>
+  <!-- Motivo de pular o exercício (opções em SKIP_REASONS) -->
+  <div class="history-modal" id="skipModal">
+    <div class="history-modal-content">
+      <div class="history-modal-header">
+        <h3>Por que pular este exercício?</h3>
+        <button class="history-modal-x" onclick="closeSkipModal()" aria-label="Fechar">✕</button>
+      </div>
+      <div class="skip-modal-ex" id="skipModalExercise"></div>
+      <div class="skip-options" id="skipOptions"></div>
+      <div class="skip-other" id="skipOther" hidden>
+        <input type="text" id="skipOtherText" maxlength="140" placeholder="Conte o motivo" aria-label="Motivo" enterkeyhint="done"
+               onkeydown="if (event.key === 'Enter') confirmOtherSkip()">
+        <button type="button" class="rating-save-btn" onclick="confirmOtherSkip()">Pular exercício</button>
+      </div>
+      <button class="history-modal-close" onclick="confirmSkip(null)">Pular sem informar</button>
     </div>
   </div>
   <div class="history-modal" id="historyModal">
@@ -2023,7 +2056,7 @@ async function syncSets() {
     scopeToPlan(_sb.from('workout_logs')
       .select('exercise_name, set_number, weight, reps, duration_minutes')
       .eq('student_id', studentId).eq('weekday', day).eq('session_date', hoje)),
-    scopeToPlan(_sb.from('exercise_skips').select('exercise_name')
+    scopeToPlan(_sb.from('exercise_skips').select('exercise_name, reason')
       .eq('student_id', studentId).eq('weekday', day).eq('session_date', hoje))
   ]);
   if (logs.error || currentTabDay !== day) return;
@@ -2031,7 +2064,7 @@ async function syncSets() {
   if (writesRunning || seq !== writeSeq) { scheduleSync(800); return; }
 
   const doBanco = new Map((logs.data || []).map(r => [r.exercise_name + '|' + r.set_number, r]));
-  const pulados = skips.error ? null : new Set((skips.data || []).map(r => r.exercise_name));
+  const pulados = skips.error ? null : new Map((skips.data || []).map(r => [r.exercise_name, r.reason]));
   let mudou = false;
   document.querySelectorAll(`.exercise-card[data-day="${day}"]`).forEach(card => {
     let cardMudou = false;
@@ -2042,7 +2075,10 @@ async function syncSets() {
     if (cardMudou) { refreshWeightSuggestions(card); mudou = true; }
     if (pulados) {
       const pulado = pulados.has(card.dataset.exercise) && !cardHasSets(card);
-      if (pulado !== card.classList.contains('skipped')) { card.classList.toggle('skipped', pulado); mudou = true; }
+      if (pulado !== card.classList.contains('skipped')) {
+        if (pulado) setSkipped(card, pulados.get(card.dataset.exercise)); else card.classList.remove('skipped');
+        mudou = true;
+      }
     }
   });
   if (!mudou) return;
@@ -2237,17 +2273,17 @@ async function loadSkips(day) {
   if (!isDayToday(day)) return;
   try {
     const { data, error } = await scopeToPlan(_sb.from('exercise_skips')
-      .select('exercise_name')
+      .select('exercise_name, reason')
       .eq('student_id', studentId)
       .eq('session_date', getTodayDate())
       .eq('weekday', day));
-    // Sem a migration 39 a tabela não existe: o botão de pular nem aparece.
-    if (error) { console.warn('[MeuTreino] Pular exercício indisponível. Rode sql/39_exercise_skips.sql no Supabase.', error.message || error); return; }
+    // Sem as migrations 39 e 41 a consulta falha: o botão de pular nem aparece.
+    if (error) { console.warn('[MeuTreino] Pular exercício indisponível. Rode sql/39_exercise_skips.sql e sql/41_motivo_pulo.sql no Supabase.', error.message || error); return; }
     document.documentElement.classList.add('skips-on');
     (data || []).forEach(s => {
       const card = document.querySelector(`[data-exercise="${CSS.escape(s.exercise_name)}"][data-day="${day}"]`);
       // Série registrada vence o pulo (marcou em um aparelho, fez em outro).
-      if (card && !cardHasSets(card)) card.classList.add('skipped');
+      if (card && !cardHasSets(card)) setSkipped(card, s.reason);
     });
     updateNextSet(day);
   } catch (e) { console.log('Erro ao carregar exercícios pulados:', e); }
@@ -2257,23 +2293,70 @@ function cardHasSets(card) {
   return [...card.querySelectorAll('.set-row:not(.set-header)')].some(rowHasValue);
 }
 
-async function skipExercise(btn) {
+// O texto escolhido é o que fica gravado e o que o professor lê.
+const SKIP_REASONS = [
+  'Sem tempo para treinar',
+  'Aparelho ocupado',
+  'Exercício não disponível na academia',
+  'Dor na região',
+  'Muito cansado hoje',
+  'Não sei fazer este exercício',
+  'Não gosto deste exercício'
+];
+let skipCard = null; // exercício à espera do motivo
+
+function setSkipped(card, reason) {
+  card.classList.add('skipped');
+  const el = card.querySelector('.skip-reason');
+  if (el) el.textContent = reason ? 'Motivo: ' + reason : '';
+}
+
+function skipExercise(btn) {
   const card = btn.closest('.exercise-card');
   if (cardHasSets(card)) {
     showToast('Já tem série registrada. Apague os valores para pular.', true);
     return;
   }
-  btn.disabled = true;
+  skipCard = card;
+  document.getElementById('skipModalExercise').textContent = card.dataset.exercise;
+  document.getElementById('skipOptions').innerHTML = SKIP_REASONS
+    .map((r, i) => `<button type="button" onclick="confirmSkip(SKIP_REASONS[${i}])">${esc(r)}</button>`).join('')
+    + '<button type="button" onclick="showOtherSkip()">Outro motivo</button>';
+  document.getElementById('skipOther').hidden = true;
+  document.getElementById('skipOtherText').value = '';
+  document.getElementById('skipModal').classList.add('show');
+}
+
+function closeSkipModal() {
+  document.getElementById('skipModal').classList.remove('show');
+  skipCard = null;
+}
+
+function showOtherSkip() {
+  document.getElementById('skipOther').hidden = false;
+  document.getElementById('skipOtherText').focus();
+}
+
+function confirmOtherSkip() {
+  const texto = document.getElementById('skipOtherText').value.trim();
+  if (!texto) { document.getElementById('skipOtherText').focus(); return; }
+  confirmSkip(texto);
+}
+
+async function confirmSkip(reason) {
+  const card = skipCard;
+  if (!card) return;
+  closeSkipModal(); // solta skipCard: dois toques seguidos gravam uma vez só
   const { error } = await trackWrite(_sb.from('exercise_skips').upsert(Object.assign({
     student_id: studentId,
     session_date: getTodayDate(),
     weekday: card.dataset.day,
-    exercise_name: card.dataset.exercise
+    exercise_name: card.dataset.exercise,
+    reason: reason
   }, planStamp()), { onConflict: 'student_id,session_date,weekday,exercise_name', ignoreDuplicates: true }));
-  btn.disabled = false;
   if (error) { showToast('Não foi possível pular: ' + error.message, true); return; }
   notifyPeers();
-  card.classList.add('skipped');
+  setSkipped(card, reason);
   updateNextSet(card.dataset.day);
 }
 
@@ -3488,7 +3571,7 @@ function renderExerciseCard(day, exIdx, ex) {
     + `<button type="button" class="focus-open-btn" onclick="enterCardFocus(this.closest('.exercise-card'))">Modo foco</button>`
     + `</div>`;
   // Aparece no lugar das séries quando o aluno pula o exercício
-  html += `<div class="skip-msg"><span>${viewerMode === 'coach' ? 'Exercício pulado hoje' : 'Você pulou este exercício hoje'}</span>`
+  html += `<div class="skip-msg"><span>${viewerMode === 'coach' ? 'Exercício pulado hoje' : 'Você pulou este exercício hoje'}<span class="skip-reason"></span></span>`
     + `<button type="button" onclick="undoSkip(this)">Desfazer</button></div>`;
   // Exercício sem série: não há o que registrar. Aviso honesto em vez de card vazio.
   if (sets.length === 0) {
@@ -4395,6 +4478,7 @@ const OVERLAYS = [
   { el: () => document.getElementById('logoutModal'),  close: () => closeLogoutModal(),  tapOut: true },
   { el: () => document.getElementById('restModal'),    close: () => minimizeRestTimer(), tapOut: false },
   { el: () => document.getElementById('videoModal'),   close: () => closeVideoModal(),   tapOut: true },
+  { el: () => document.getElementById('skipModal'),    close: () => closeSkipModal(),    tapOut: true },
   { el: () => document.getElementById('historyModal'), close: () => closeHistoryModal(), tapOut: true },
   { el: () => document.getElementById('notesModal'),   close: () => closeNotesModal(),   tapOut: false }, // já tem o seu
   { el: () => document.getElementById('ratingModal'),  close: () => closeRatingModal(),  tapOut: false },
