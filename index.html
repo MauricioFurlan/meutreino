@@ -394,12 +394,14 @@
     .rest-modal {
       display: none; position: fixed; inset: 0; background: var(--overlay-bg);
       z-index: 1300; align-items: center; justify-content: center; padding: 20px;
+      overflow-y: auto;
     }
     .rest-modal.show { display: flex; animation: restFadeIn 0.18s ease-out; }
     @keyframes restFadeIn { from { opacity: 0; } to { opacity: 1; } }
     .rest-modal-sheet {
       background: var(--bg-card); border: 1px solid var(--border); border-radius: 20px;
       padding: 22px 20px 18px; width: 100%; max-width: 360px; text-align: center;
+      margin: auto; /* tela baixa: rola em vez de cortar os botões */
       animation: restSheetIn 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.2);
     }
     @keyframes restSheetIn { from { transform: scale(0.9); opacity: 0; } to { transform: scale(1); opacity: 1; } }
@@ -963,7 +965,12 @@
        da altura. Fica abaixo dos modais (z-index >= 1000), então vídeo e
        cronômetro de descanso abrem por cima. Vem depois das regras de
        celular/biset para ganhar delas. */
-    html.focus-lock body { overflow: hidden; }
+    /* Página presa atrás do foco. Só overflow: hidden não segura o iPhone: com
+       o teclado aberto ele rola a página mesmo assim. O top vem do script. */
+    html.focus-lock body { position: fixed; left: 0; right: 0; width: 100%; overflow: hidden; }
+    /* Exercício de trás fora do alcance: escondido assim, o "próximo" do
+       teclado não consegue entrar num campo que o aluno não vê. */
+    html.focus-lock .exercise-card:not(.focus-mode) { visibility: hidden; }
     .focus-top { display: none; }
     /* Fora do foco o invólucro das séries não existe para o layout */
     .set-list { display: contents; }
@@ -973,7 +980,9 @@
       position: fixed; inset: 0; z-index: 900;
       display: flex; flex-direction: column;
       margin: 0; border: none; border-radius: 0; box-shadow: none;
-      overflow: hidden; overscroll-behavior: contain;
+      /* clip: com hidden o navegador ainda rolava o card por dentro ao focar
+         um campo, e o aluno não tinha como rolar de volta */
+      overflow: hidden; overflow: clip; overscroll-behavior: contain;
       padding-top: max(12px, env(safe-area-inset-top));
       padding-bottom: max(16px, env(safe-area-inset-bottom));
       /* no desktop o conteúdo continua numa coluna de celular, centralizada */
@@ -981,6 +990,12 @@
       padding-right: max(14px, calc((100vw - 480px) / 2));
       animation: focusIn 0.18s ease-out;
     }
+    /* Teclado aberto: o card ocupa só o pedaço visível da tela */
+    html.focus-kb .exercise-card.focus-mode {
+      top: var(--focus-top); bottom: auto; height: var(--focus-h); padding-bottom: 8px;
+      box-shadow: 0 0 0 100vmax var(--bg-card); /* tapa a página enquanto o teclado anima */
+    }
+    html.focus-kb .exercise-card.focus-mode > .focus-nav { display: none; }
     @keyframes focusIn { from { opacity: 0; } to { opacity: 1; } }
     /* Troca de exercício: o novo entra deslizando um pouco do lado de onde
        veio (Próximo pela direita, Anterior pela esquerda). */
@@ -1081,7 +1096,11 @@
     .exercise-card.focus-mode .set-row:not(.set-header):has(.rest-cell:empty) .set-label {
       grid-row: 1 / 3; align-self: center;
     }
-    .exercise-card.focus-mode .set-row .set-label .note-icon { width: 22px; height: 22px; }
+    /* O "!" cabe ao lado do rótulo: quebrando a linha, empurrava o botão do
+       descanso para fora da série */
+    .exercise-card.focus-mode .set-row:not(.set-header) .set-label { white-space: nowrap; }
+    .exercise-card.focus-mode .set-row .set-label .note-icon { width: 20px; height: 20px; margin-left: 0; }
+    .exercise-card.focus-mode .set-row .set-label:has(.note-icon.visible) { font-size: 0.75rem; }
     .exercise-card.focus-mode .set-row .rest-cell { grid-area: rest; align-self: start; }
     .exercise-card.focus-mode .rest-timer-btn { font-size: 0.85rem; padding: 6px 2px; }
     .exercise-card.focus-mode .set-row input {
@@ -1363,6 +1382,15 @@
       <button class="history-modal-close" onclick="closeLogoutModal()">Cancelar</button>
     </div>
   </div>
+  <!-- Série salva sem o treino iniciado (offerStartWorkout) -->
+  <div class="history-modal" id="startModal">
+    <div class="history-modal-content">
+      <h3>Iniciar treino</h3>
+      <p style="color:var(--text-muted);font-size:var(--fs-base);margin-top:8px;" id="startModalText"></p>
+      <button class="save-btn" style="margin-top:16px;" onclick="answerStartWorkout(true)">Iniciar agora</button>
+      <button class="history-modal-close" onclick="answerStartWorkout(false)">Agora não</button>
+    </div>
+  </div>
   <!-- Motivo de pular o exercício (opções em SKIP_REASONS) -->
   <div class="history-modal" id="skipModal">
     <div class="history-modal-content">
@@ -1555,11 +1583,13 @@ function getDateForDay(day) {
   return toLocalISO(target);
 }
 
+let toastTimer = null;
 function showToast(text, isError) {
   const t = document.getElementById('toast');
   t.textContent = text;
   t.className = 'toast show' + (isError ? ' error' : '');
-  setTimeout(() => t.className = 'toast', 2500);
+  clearTimeout(toastTimer); // o aviso anterior não pode apagar este antes da hora
+  toastTimer = setTimeout(() => t.className = 'toast', 2500);
 }
 
 // Linhas de série de um dia. No modo cíclico não existe div#day-X (os cards
@@ -1941,12 +1971,6 @@ async function persistExercise(cardId, opts) {
   });
   const records = mudou.filter(m => m.rec).map(m => m.rec);
 
-  // Pergunta antes de gravar; o exercício é salvo com qualquer resposta.
-  // Gravação de quem está saindo do app (quiet) não abre confirm.
-  if (records.length > 0 && !(opts && opts.quiet)) {
-    await offerStartWorkout(day);
-  }
-
   // Troca os registros de hoje das séries que mudaram. Série esvaziada só
   // apaga: é assim que o aluno desfaz uma marcada por engano.
   if (mudou.length > 0) {
@@ -1976,6 +2000,9 @@ async function persistExercise(cardId, opts) {
   });
   updateNextSet(day);
   if (mudou.length > 0) notifyPeers();
+  // Já está gravado: a pergunta não segura nem condiciona nada. Quem está
+  // saindo do app (quiet) não vê pergunta.
+  if (records.length > 0 && !(opts && opts.quiet)) offerStartWorkout(day);
 }
 
 // === Treino espelhado (aluno e professor ao mesmo tempo) ===
@@ -2446,7 +2473,10 @@ document.addEventListener('keydown', (e) => {
   const daLinha = [...row.querySelectorAll('input')];
   let next = daLinha[daLinha.indexOf(input) + 1];
   if (!next) {
-    const rows = executionRows(card.dataset.day);
+    // No foco só existe o exercício da tela: nem no biset pula para outro card.
+    const rows = card.classList.contains('focus-mode')
+      ? [...card.querySelectorAll('.set-row:not(.set-header)')]
+      : executionRows(card.dataset.day);
     const proxRow = rows[rows.indexOf(row) + 1];
     next = proxRow && proxRow.querySelector('input');
   }
@@ -3086,10 +3116,17 @@ let restState = null;    // { total, endsAt, restante, pausado, concluido, btn, 
 let restRafId = null;
 let restBackstop = null; // em segundo plano o rAF congela; o interval garante o fim
 
+// O teclado aberto cobriria os botões do cronômetro.
+function closeKeyboard() {
+  const el = document.activeElement;
+  if (el && el.tagName === 'INPUT') el.blur();
+}
+
 function openRestTimer(seconds, label, btn) {
   const total = Number(seconds) || 0;
   if (total <= 0) return;
   restEnsureAudio(); // libera o áudio dentro do gesto que abriu o modal
+  closeKeyboard();
   restClearRunners();
   if (restState && restState.btn) restState.btn.classList.remove('running');
   restState = {
@@ -3132,6 +3169,7 @@ function expandRestTimer() {
   if (!restState) { restMiniHide(); return; }
   if (restState.concluido) { closeRestTimer(); return; }
   restState.minimizado = false;
+  closeKeyboard();
   restMiniHide();
   document.getElementById('restModal').classList.add('show');
   restRender();
@@ -3278,9 +3316,16 @@ document.addEventListener('visibilitychange', () => {
 restoreRestTimer();
 
 // === Notas toggle ===
+// A observação fecha sozinha; tocar no "!" antes disso também fecha.
+const NOTE_OPEN_MS = 4000;
+const noteTimers = {};
 function toggleNote(id) {
   const bubble = document.getElementById(id);
-  if (bubble) bubble.classList.toggle('show');
+  if (!bubble) return;
+  clearTimeout(noteTimers[id]);
+  if (bubble.classList.toggle('show')) {
+    noteTimers[id] = setTimeout(() => bubble.classList.remove('show'), NOTE_OPEN_MS);
+  }
 }
 
 // === Render ===
@@ -3310,6 +3355,7 @@ async function determineCyclicPosition() {
 }
 
 function renderCyclicView() {
+  if (focusedCard()) exitCardFocus(); // o card vai sumir: não deixa a página presa
   const contentEl = document.getElementById('content');
   contentEl.innerHTML = '';
 
@@ -3686,19 +3732,30 @@ function canOfferStartWorkout() {
 }
 
 // Salvar sem ter iniciado o cronômetro é comum: o aluno abre o treino e já
-// registra a primeira série. Aqui só se pergunta — quem chama salva de
-// qualquer forma, com "sim" ou com "não".
-async function offerStartWorkout(day) {
+// registra a primeira série. Aqui só se pergunta — a série já foi salva.
+// Janela do app, e não confirm(): o confirm derrubava a tela cheia (e o modo
+// foco junto) e engolia o toque de quem saía do campo. Com o teclado aberto ou
+// outra janela na frente, espera a vez.
+let startOfferTimer = null;
+function offerStartWorkout(day) {
+  clearTimeout(startOfferTimer);
   if (startWorkoutDeclined) return;
   if (!isDayToday(day) || !canOfferStartWorkout()) return;
-  const pergunta = viewerMode === 'coach'
-    ? 'O treino do aluno ainda não foi iniciado. Deseja iniciar agora?'
-    : 'Você ainda não começou o treino. Deseja começar agora?';
-  if (!confirm(pergunta)) {
-    startWorkoutDeclined = true;
+  const ativo = document.activeElement;
+  if (topOverlay() || (ativo && /^(INPUT|TEXTAREA)$/.test(ativo.tagName))) {
+    startOfferTimer = setTimeout(() => offerStartWorkout(day), 600);
     return;
   }
-  await startWorkoutSession();
+  document.getElementById('startModalText').textContent = viewerMode === 'coach'
+    ? 'O treino do aluno ainda não foi iniciado. Deseja iniciar agora?'
+    : 'Você ainda não começou o treino. Deseja começar agora?';
+  document.getElementById('startModal').classList.add('show');
+}
+
+function answerStartWorkout(sim) {
+  document.getElementById('startModal').classList.remove('show');
+  if (!sim) { startWorkoutDeclined = true; return; }
+  return startWorkoutSession();
 }
 
 function updateTimerVisibility() {
@@ -4478,6 +4535,7 @@ const OVERLAYS = [
   { el: () => document.getElementById('logoutModal'),  close: () => closeLogoutModal(),  tapOut: true },
   { el: () => document.getElementById('restModal'),    close: () => minimizeRestTimer(), tapOut: false },
   { el: () => document.getElementById('videoModal'),   close: () => closeVideoModal(),   tapOut: true },
+  { el: () => document.getElementById('startModal'),   close: () => answerStartWorkout(false), tapOut: false },
   { el: () => document.getElementById('skipModal'),    close: () => closeSkipModal(),    tapOut: true },
   { el: () => document.getElementById('historyModal'), close: () => closeHistoryModal(), tapOut: true },
   { el: () => document.getElementById('notesModal'),   close: () => closeNotesModal(),   tapOut: false }, // já tem o seu
@@ -4557,12 +4615,69 @@ function focusedCard() {
   return document.querySelector('.exercise-card.focus-mode');
 }
 
+// Prende a página onde está e devolve na mesma altura ao sair. A altura é
+// nossa: sem o 'manual', o history.back() do voltar repunha a rolagem dele.
+let focusScrollY = 0;
+if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+
+function lockPage() {
+  const root = document.documentElement;
+  if (root.classList.contains('focus-lock')) return;
+  focusScrollY = window.scrollY;
+  document.body.style.top = -focusScrollY + 'px';
+  root.classList.add('focus-lock');
+}
+
+function unlockPage() {
+  const root = document.documentElement;
+  if (!root.classList.contains('focus-lock')) return;
+  root.classList.remove('focus-lock', 'focus-kb');
+  document.body.style.top = '';
+  window.scrollTo(0, focusScrollY);
+}
+
+// O teclado do celular cobre a tela sem avisar o layout: o card continuava com
+// a altura inteira e o navegador arrastava tudo para mostrar o campo. Aqui o
+// card encolhe para a parte visível e só a lista de séries rola.
+function fitFocusToKeyboard() {
+  const vv = window.visualViewport;
+  const root = document.documentElement;
+  if (!vv || !root.classList.contains('focus-lock')) return;
+  const aberto = vv.scale < 1.01 && window.innerHeight - vv.height > 120;
+  root.classList.toggle('focus-kb', aberto);
+  if (!aberto) {
+    // iPhone: fechar o teclado pode deixar a página deslocada, e os toques
+    // caem fora dos botões (o cronômetro "não abre").
+    if (window.scrollY) window.scrollTo(0, 0);
+    return;
+  }
+  root.style.setProperty('--focus-top', vv.offsetTop + 'px');
+  root.style.setProperty('--focus-h', vv.height + 'px');
+}
+
+function showActiveSet() {
+  const card = focusedCard();
+  const row = card && document.activeElement && document.activeElement.closest('.set-row');
+  const lista = card && card.querySelector('.set-list');
+  if (!row || !lista || !card.contains(row)) return;
+  const r = row.getBoundingClientRect();
+  const l = lista.getBoundingClientRect();
+  if (r.bottom > l.bottom) lista.scrollTop += r.bottom - l.bottom;
+  else if (r.top < l.top) lista.scrollTop -= l.top - r.top;
+}
+
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', () => { fitFocusToKeyboard(); showActiveSet(); });
+  window.visualViewport.addEventListener('scroll', fitFocusToKeyboard);
+}
+
 function enterCardFocus(card) {
   const atual = focusedCard();
   if (atual && atual !== card) atual.classList.remove('focus-mode');
   card.classList.add('focus-mode');
   card.scrollTop = 0;
-  document.documentElement.classList.add('focus-lock');
+  lockPage();
+  fitFocusToKeyboard();
   updateFocusNav(card);
   // Tela cheia de verdade onde o navegador deixa (Android/desktop). No
   // iPhone a API não existe, e o card fixo cobrindo a tela já resolve.
@@ -4578,7 +4693,7 @@ function enterCardFocus(card) {
 
 function exitCardFocus() {
   document.querySelectorAll('.exercise-card.focus-mode').forEach(c => c.classList.remove('focus-mode'));
-  document.documentElement.classList.remove('focus-lock');
+  unlockPage();
   if (document.fullscreenElement || document.webkitFullscreenElement) {
     const exit = document.exitFullscreen || document.webkitExitFullscreen;
     try {

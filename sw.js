@@ -1,7 +1,7 @@
 // v8: motivo ao pular exercício. Trocar o nome do
 // cache é o que descarta a lista antiga no activate — sem isso o celular
 // continuaria servindo o HTML antigo.
-const CACHE_NAME = 'meutreino-v8';
+const CACHE_NAME = 'meutreino-v9';
 const urlsToCache = [
   '/login.html',
   '/index.html',

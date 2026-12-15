@@ -38,7 +38,7 @@ const eq = (nome, real, esperado) => {
 const ALUNO = inlineScript('index.html');
 
 // Monta a tela: a linha do cronômetro e o botão "Iniciar Treino" no estado
-// pedido, mais os dubles de confirm() e do início de sessão.
+// pedido, mais os dubles da janela da pergunta e do início de sessão.
 const montarTela = ({
   viewerMode = 'student', // 'coach' = professor preenchendo o treino do aluno
   planMode = 'weekly',
@@ -47,28 +47,39 @@ const montarTela = ({
   linhaVisivel = true,   // startWorkoutRow — some no dia de descanso e fora de hoje
   botaoVisivel = true,   // timerStartBtn — some com sessão em andamento/encerrada
   botaoDesabilitado = false,
-  resposta = true        // o que o aluno responde no confirm
+  resposta = true        // o que o aluno responde na janela
+  , campoAberto = false  // aluno ainda digitando
 } = {}) => {
   const els = {
     startWorkoutRow: { style: { display: linhaVisivel ? 'flex' : 'none' } },
     timerStartBtn: { style: { display: botaoVisivel ? 'inline-block' : 'none' }, disabled: botaoDesabilitado }
   };
-  const chamadas = { confirm: 0, start: 0, pergunta: null };
+  const chamadas = { confirm: 0, start: 0, pergunta: null, adiada: 0 };
+  let api = null;
+  els.startModalText = { set textContent(t) { chamadas.pergunta = t; } };
+  els.startModal = { classList: {
+    add: () => { chamadas.confirm++; queueMicrotask(() => api.answerStartWorkout(resposta)); },
+    remove: () => {}
+  } };
   const ctx = {
     viewerMode,
     planMode,
     currentTabDay,
-    document: { getElementById: (id) => els[id] || null },
+    document: { getElementById: (id) => els[id] || null, activeElement: campoAberto ? { tagName: 'INPUT' } : null },
+    topOverlay: () => null,
+    clearTimeout: () => {},
+    setTimeout: () => { chamadas.adiada++; return 1; },
     getToday: () => hoje,
-    confirm: (msg) => { chamadas.confirm++; chamadas.pergunta = msg; return resposta; },
     startWorkoutSession: async () => { chamadas.start++; }
   };
-  const api = new vm.Script(
+  api = new vm.Script(
     ALUNO.match(/let startWorkoutDeclined = false;/)[0] + '\n' +
     grabFrom(ALUNO, 'isDayToday') + '\n' +
     grabFrom(ALUNO, 'canOfferStartWorkout') + '\n' +
+    'let startOfferTimer = null;\n' +
     grabFrom(ALUNO, 'offerStartWorkout') + '\n' +
-    '({ isDayToday, canOfferStartWorkout, offerStartWorkout })'
+    grabFrom(ALUNO, 'answerStartWorkout') + '\n' +
+    '({ isDayToday, canOfferStartWorkout, offerStartWorkout, answerStartWorkout })'
   ).runInNewContext(ctx);
   return { api, chamadas };
 };
@@ -132,17 +143,20 @@ eq('início já em curso (botão travado) → não pergunta',
   eq('com treino já em andamento não pergunta', chamadas.confirm, 0);
 }
 
+{
+  const { api, chamadas } = montarTela({ campoAberto: true });
+  await api.offerStartWorkout('B');
+  eq('digitando → a pergunta espera', [chamadas.confirm, chamadas.adiada].join(), '0,1');
+}
+
 // ====================================================================
 // 4. Salvar não depende da resposta
 // ====================================================================
-for (const fn of ['persistExercise']) {
-  const src = grabFrom(ALUNO, fn);
-  const i = src.indexOf('offerStartWorkout(day)');
-  eq(`${fn} pergunta antes de gravar`, i > 0, true);
-  const depois = src.slice(i);
-  eq(`${fn} grava depois da pergunta`, /\.insert\(/.test(depois), true);
-  // A pergunta não pode virar guarda: nada de "if (!await offer...) return".
-  eq(`${fn} não usa a resposta como condição`, /(if|return|&&|\|\|)[^;\n]*offerStartWorkout/.test(src), false);
+{
+  const src = grabFrom(ALUNO, 'persistExercise');
+  eq('grava antes de perguntar', src.indexOf('.insert(') > 0 && src.indexOf('offerStartWorkout(day)') > src.indexOf('.insert('), true);
+  eq('gravar não espera a resposta', /await\s+offerStartWorkout/.test(src), false);
+  eq('a pergunta não usa confirm(), que derruba a tela cheia', /confirm\(/.test(grabFrom(ALUNO, 'offerStartWorkout')), false);
 }
 
 console.log(`\n${pass} passaram, ${fail} falharam`);
