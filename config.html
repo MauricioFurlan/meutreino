@@ -332,9 +332,9 @@
     </div>
   </div>
 
-  <div class="section-title">Notificações</div>
+  <div class="section-title" id="pushTitle">Notificações</div>
 
-  <div class="pref-list">
+  <div class="pref-list" id="pushSection">
     <div class="pref-row">
       <div class="pref-text">
         <div class="pref-name">Receber lembretes</div>
@@ -585,7 +585,8 @@ function applyTheme() {
   });
 }
 
-guard('student', {
+// Professor também entra, pelo menu do próprio treino.
+guard(['student', 'trainer'], {
   onReady: async (session, profile) => {
     studentId = profile.id;
 
@@ -597,7 +598,9 @@ guard('student', {
 
     applyTheme();
     hideLoading();
-    initPush();
+    // Os lembretes são enviados só para alunos (canReceive, em send-push).
+    if (profile.role === 'student') initPush();
+    else ['pushTitle', 'pushSection'].forEach(id => { document.getElementById(id).style.display = 'none'; });
   },
   onBlocked: () => {
     applyTheme();

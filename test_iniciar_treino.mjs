@@ -40,6 +40,7 @@ const ALUNO = inlineScript('index.html');
 // Monta a tela: a linha do cronômetro e o botão "Iniciar Treino" no estado
 // pedido, mais os dubles de confirm() e do início de sessão.
 const montarTela = ({
+  viewerMode = 'student', // 'coach' = professor preenchendo o treino do aluno
   planMode = 'weekly',
   currentTabDay = 'B',
   hoje = 'B',
@@ -54,6 +55,7 @@ const montarTela = ({
   };
   const chamadas = { confirm: 0, start: 0, pergunta: null };
   const ctx = {
+    viewerMode,
     planMode,
     currentTabDay,
     document: { getElementById: (id) => els[id] || null },

@@ -227,6 +227,15 @@
       line-height: 1.1;
     }
     .action-btn:active { opacity: 0.6; }
+    /* Treinar (o próprio treino, ou junto com o aluno): linha inteira da grade,
+       é o único botão que leva para a tela de treino. */
+    .action-btn.train { grid-column: 1 / -1; border-color: #00d5ff; color: #00d5ff; font-weight: 600; }
+
+    /* O treino do próprio professor, acima da lista. Não é aluno: fica fora da
+       contagem, da busca e dos filtros. */
+    .self-card { border-left-color: #00d5ff; margin-bottom: 18px; }
+    .self-card .student-info { padding-right: 0; }
+    .modal.self .not-self { display: none !important; }
     .action-btn.danger { border-color: #f44336; color: #f44336; }
     .action-btn.success { border-color: #4caf50; color: #4caf50; }
 
@@ -566,6 +575,13 @@
       .r-edit:hover { color: #f0f0f0; text-decoration: underline; }
 
       .desk-only { display: block; }
+      .self-card { padding: 14px 18px; margin-bottom: 20px; }
+      .self-card .student-info { display: flex; align-items: center; gap: 12px 24px; flex-wrap: wrap; }
+      .self-card .self-who { flex: 1; min-width: 200px; }
+      .self-card .actions { display: flex; flex-wrap: wrap; margin: 0; }
+      .self-card .action-btn { min-height: 0; padding: 8px 12px; font-size: var(--fs-xs); font-weight: 600; border-color: #2a3442; color: #c9d1d9; }
+      .self-card .action-btn:hover { border-color: #00d5ff; color: #00d5ff; }
+      .self-card .action-btn.train, .r-act.train { border-color: #00d5ff; color: #00d5ff; }
       .empty-state { background: #101419; border: 1px solid #232a33; border-radius: 14px; }
 
       /* Modais um pouco mais largos e com hover nos botões */
@@ -641,6 +657,7 @@
 
   <!-- Lista de alunos -->
   <div class="section" id="listSection">
+    <div id="selfCard"></div>
     <div class="list-toolbar">
       <div class="list-head">
         <div class="section-title" style="margin-bottom:0;">Meus Alunos</div>
@@ -729,7 +746,7 @@
   <!-- Modal de edição do aluno -->
   <div class="modal" id="editModal">
     <div class="modal-content">
-      <h3>Editar Aluno</h3>
+      <h3 id="editTitle">Editar Aluno</h3>
       <div class="form-group">
         <label>E-mail</label>
         <input type="text" id="editEmail" readonly style="color:#888; border-color:#222; cursor:not-allowed;">
@@ -738,7 +755,7 @@
         <label>Nome completo</label>
         <input type="text" id="editName">
       </div>
-      <div class="form-group">
+      <div class="form-group not-self">
         <label>Vencimento do plano</label>
         <input type="date" id="editExpires">
         <div class="renew-row">
@@ -767,7 +784,7 @@
       <button class="modal-close" onclick="closeEditModal()">Cancelar</button>
       <!-- No celular o excluir fica no X do card; na tabela do desktop ele
            mora aqui, longe dos botões que se clicam o dia inteiro. -->
-      <button class="danger-link desk-only" onclick="deleteFromEdit()">Excluir aluno</button>
+      <button class="danger-link desk-only not-self" onclick="deleteFromEdit()">Excluir aluno</button>
     </div>
   </div>
 
@@ -779,6 +796,7 @@
 <script src="/metrics.js"></script>
 <script>
 let myId = null;
+let selfProfile = null; // perfil do professor, para o card "Meu treino"
 let students = [];
 let pendingInvites = [];
 let maxStudents = 20;
@@ -824,6 +842,7 @@ function trainedTodayCount() { return students.filter(s => sessionsMap[s.id]).le
 // Renderiza alertas → lista → resumo, nessa ordem: a lista ordena por quem
 // tem alerta e o resumo conta os grupos, ambos calculados em renderAlerts().
 function refreshPanel() {
+  renderSelfCard();
   renderAlerts();
   renderStudents();
   renderSummary();
@@ -927,15 +946,17 @@ async function loadPendingInvites() {
 
 // === Carregar sessões de treino de hoje ===
 async function loadTodaySessions() {
-  const today = new Date().toISOString().split('T')[0];
-  const studentIds = students.map(s => s.id);
+  // Dia e limites no fuso do app: em UTC, depois das 21h o painel já estaria
+  // no dia seguinte e perderia quem treinou à tarde.
+  const today = toLocalISO(new Date());
+  const studentIds = students.map(s => s.id).concat(myId || []);
   if (studentIds.length === 0) { sessionsMap = {}; return; }
 
   const { data, error } = await _sb.from('workout_sessions')
     .select('student_id, started_at, ended_at, duration_seconds, paused_seconds, pause_started_at, rating, feedback_text')
     .in('student_id', studentIds)
-    .gte('started_at', today + 'T00:00:00')
-    .lte('started_at', today + 'T23:59:59')
+    .gte('started_at', today + 'T00:00:00' + TZ)
+    .lte('started_at', today + 'T23:59:59' + TZ)
     .order('started_at', { ascending: false });
 
   sessionsMap = {};
@@ -1312,6 +1333,32 @@ function getBirthdayInfo(birthDate) {
   return { badge: `<span class="birthday-badge">🎂 ${texto}</span>`, isToday: false, days: dias };
 }
 
+// === Meu treino ===
+// O professor treina com o próprio perfil (student_id = id dele): não existe
+// cadastro de aluno à parte, então não ocupa vaga no limite de alunos.
+function renderSelfCard() {
+  const box = document.getElementById('selfCard');
+  if (!selfProfile) { box.innerHTML = ''; return; }
+  const id = selfProfile.id;
+  box.innerHTML = `
+    <div class="student-card self-card">
+      <div class="student-info">
+        <div class="self-who">
+          <div class="student-name"><span class="student-name-text">Meu treino</span></div>
+          <div class="student-meta">${esc(selfProfile.full_name)} · não conta no limite de alunos</div>
+          ${getSessionHtml(id)}
+        </div>
+        <div class="actions">
+          <button class="action-btn train" onclick="location.href='index.html'">Treinar</button>
+          <button class="action-btn" onclick="location.href='treinos.html?aluno=${id}'">Montar treino</button>
+          <button class="action-btn" onclick="location.href='treinador.html?aluno=${id}'">Resultados</button>
+          <button class="action-btn" onclick="location.href='anamnese.html?aluno=${id}'">Anamnese</button>
+          <button class="action-btn" onclick="openEditModal('${id}')">Meus dados</button>
+        </div>
+      </div>
+    </div>`;
+}
+
 // === Renderizar lista ===
 function renderStudents() {
   const container = document.getElementById('studentsList');
@@ -1388,6 +1435,7 @@ function renderStudents() {
           </div>
           ${getSessionHtml(s.id)}
           <div class="actions">
+            <button class="action-btn train" onclick="location.href='index.html?aluno=${s.id}'">Treinar junto</button>
             <button class="action-btn" onclick="openEditModal('${s.id}')">Renovar</button>
             <button class="action-btn" onclick="location.href='treinador.html?aluno=${s.id}'">Resultados</button>
             <button class="action-btn" onclick="location.href='treinos.html?aluno=${s.id}'">Treinos</button>
@@ -1717,9 +1765,12 @@ function renewPlanMonths() {
 }
 
 function openEditModal(studentId) {
-  const s = students.find(x => x.id === studentId);
+  const euMesmo = !!selfProfile && studentId === selfProfile.id;
+  const s = euMesmo ? selfProfile : students.find(x => x.id === studentId);
   if (!s) return;
   editStudentId = studentId;
+  document.getElementById('editTitle').textContent = euMesmo ? 'Meus dados' : 'Editar Aluno';
+  document.getElementById('editModal').classList.toggle('self', euMesmo);
   document.getElementById('editEmail').value = s.email || '';
   document.getElementById('editName').value = s.full_name || '';
   document.getElementById('editExpires').value = s.access_expires_at || '';
@@ -1746,7 +1797,10 @@ async function confirmEdit() {
 
   if (!name) { showToast('Nome é obrigatório.', true); return; }
 
-  const patch = { full_name: name, gym_name: gym || null, birth_date: birth, sex, access_expires_at: expires };
+  const patch = { full_name: name, gym_name: gym || null, birth_date: birth, sex };
+  // O vencimento do próprio professor é a assinatura dele: quem mexe é o owner.
+  const euMesmo = !!selfProfile && editStudentId === selfProfile.id;
+  if (!euMesmo) patch.access_expires_at = expires;
 
   // Se o novo vencimento está no futuro, reativa o acesso (a suspensão manual continua valendo).
   const student = students.find(s => s.id === editStudentId);
@@ -1758,6 +1812,7 @@ async function confirmEdit() {
   const { error } = await _sb.from('profiles').update(patch).eq('id', editStudentId);
 
   if (error) { showToast('Erro: ' + error.message, true); return; }
+  if (euMesmo) Object.assign(selfProfile, patch);
   showToast('Dados atualizados!');
   closeEditModal();
   await loadStudents();
@@ -1906,6 +1961,7 @@ function renderStudentsTable(lista, convites) {
       <td class="r-today">${deskTodayCell(s.id)}${deskSeqCell(s.id)}</td>
       <td>${deskAccessCell(s, status)}</td>
       <td><div class="r-actions">
+        <a class="r-act train" href="index.html?aluno=${s.id}">Treinar junto</a>
         <a class="r-act" href="treinador.html?aluno=${s.id}">Resultados</a>
         <a class="r-act" href="treinos.html?aluno=${s.id}">Treinos</a>
         <a class="r-act" href="anamnese.html?aluno=${s.id}">Anamnese</a>
@@ -1975,8 +2031,10 @@ guard('trainer', {
   onReady: async (session, profile) => {
     myId = profile.id;
     // Buscar max_students
-    const { data: me } = await _sb.from('profiles').select('max_students').eq('id', myId).maybeSingle();
+    const { data: me } = await _sb.from('profiles')
+      .select('max_students, full_name, email, gym_name, birth_date, sex').eq('id', myId).maybeSingle();
     if (me && me.max_students) maxStudents = me.max_students;
+    selfProfile = Object.assign({ full_name: profile.full_name }, me, { id: myId });
     document.getElementById('greeting').textContent = 'Olá ' + (profile.full_name || 'Professor');
     document.getElementById('subtitle').textContent = 'Gestão de Alunos';
     document.getElementById('deskGreeting').textContent = 'Olá, ' + (profile.full_name || 'Professor') + ' · '

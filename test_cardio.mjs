@@ -273,6 +273,7 @@ const escapeHtml = (s) => String(s == null ? '' : s)
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 const renderCtx = {
+  viewerMode: 'student',
   document: {
     createElement: () => ({
       textContent: '',

@@ -86,6 +86,29 @@
     .sticky-top {
       position: sticky; top: 0; z-index: 99; background: var(--bg-header);
     }
+    /* Professor acompanhando o treino do aluno: a barra fica presa no topo para
+       nunca haver dúvida de quem é o treino na tela. Some o que é só do aluno
+       (menu, nota do treino, compartilhar). */
+    .coach-bar {
+      display: none; align-items: center; gap: 12px; padding: 8px 12px;
+      background: var(--bg-secondary); border-bottom: 1px solid var(--accent);
+    }
+    .coach-view .coach-bar { display: flex; }
+    .coach-bar button {
+      background: none; border: 1px solid var(--accent); color: var(--accent);
+      border-radius: 8px; min-height: 36px; padding: 6px 14px;
+      font-size: var(--fs-sm); font-weight: 600; cursor: pointer; flex-shrink: 0;
+    }
+    .coach-bar-text { min-width: 0; font-size: var(--fs-xs); color: var(--text-muted); }
+    .coach-bar-text strong {
+      display: block; font-size: var(--fs-md); color: var(--text);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .coach-view .menu-btn, .coach-view .share-only, .coach-view #summaryShareBtn,
+    .coach-view .summary-divider, .coach-view #ratingForm { display: none !important; }
+    .coach-view .header-streak { left: 14px; }
+    .drawer-item.self-only { display: none; }
+    .self-view .drawer-item.self-only { display: flex; }
     .tabs {
       display: flex;
       background: var(--bg-header);
@@ -1196,7 +1219,13 @@
       <button class="drawer-close" onclick="closeDrawer()" aria-label="Fechar menu">✕</button>
     </div>
     <div class="drawer-items">
-      <div class="drawer-section">Do seu professor</div>
+      <button class="drawer-item self-only" onclick="leavingPage = true; location.href='professor.html'">
+        <span class="di-text">
+          <span class="di-label">Painel do professor</span>
+          <span class="di-desc">Voltar para os seus alunos</span>
+        </span>
+      </button>
+      <div class="drawer-section" id="drawerCoachSection">Do seu professor</div>
       <button class="drawer-item" id="drawerNoteItem" onclick="drawerGo('notes')">
         <span class="di-text">
           <span class="di-label">Orientações</span>
@@ -1221,7 +1250,7 @@
       <button class="drawer-item" onclick="location.href='config.html'">
         <span class="di-text">
           <span class="di-label">Configurações</span>
-          <span class="di-desc">Temas, descanso e lembretes</span>
+          <span class="di-desc" id="drawerConfigDesc">Temas, descanso e lembretes</span>
         </span>
       </button>
     </div>
@@ -1236,6 +1265,10 @@
 
   <!-- Container sticky: tabs + timer acompanham o scroll -->
   <div class="sticky-top" id="stickyTop">
+    <div class="coach-bar">
+      <button type="button" onclick="backToPanel()">Voltar</button>
+      <div class="coach-bar-text">Treinando com<strong id="coachBarName"></strong></div>
+    </div>
     <div class="tabs" id="tabs"></div>
     <!-- Botão iniciar treino (discreto, abaixo das tabs, só no dia atual) -->
     <div class="start-workout-row" id="startWorkoutRow" style="display:none;">
@@ -1418,6 +1451,10 @@ let cyclicPosition = 0;       // posição atual na sequência (derivada do últ
 let activePlanId = null;      // id do treino ativo — escopo do histórico do aluno
 let shareProfile = { name: '', gym: '' }; // assinatura da imagem de compartilhar
 let planScoped = false;       // false enquanto a migration 30 não rodou (fallback)
+// Quem está usando a tela: 'student' (o aluno), 'self' (o professor fazendo o
+// próprio treino) ou 'coach' (o professor preenchendo o treino de um aluno,
+// index.html?aluno=ID). Em todos os casos studentId é o dono do treino.
+let viewerMode = 'student';
 
 // === Escopo do histórico ===
 // O histórico que o ALUNO vê é o do treino atual. Quando o professor ativa
@@ -1578,6 +1615,7 @@ function resetDayInputs(day) {
     if (check) { check.classList.remove('done', 'just-saved', ...MEDALHAS); check.removeAttribute('title'); }
     clearRowRef(row);
     delete row.dataset.copyWeight;
+    delete row.dataset.saved;
     if (wi) delete wi.dataset.basePh;
     row.classList.remove('next-set');
   });
@@ -1651,6 +1689,13 @@ function applyRecordToRow(row, record, isToday) {
   }
 }
 
+// Resumo do que está no banco para a série ('' = sem registro). Comparar com
+// o que está na tela diz o que ESTE aparelho mudou: só isso é gravado, e só o
+// que não foi mudado aqui pode ser atualizado pelo outro aparelho.
+function rowSig(rec) {
+  return rec ? [rec.weight, rec.reps, rec.duration_minutes].map(v => v == null ? '' : Number(v)).join('|') : '';
+}
+
 // === Carregamento de dados do dia ===
 async function loadTodayData(day) {
   try {
@@ -1660,6 +1705,7 @@ async function loadTodayData(day) {
     resetDayInputs(day);
     loadSkips(day);
     const sessionDate = getDateForDay(day);
+    loadedDayDate = sessionDate;
     const { data, error } = await scopeToPlan(_sb.from('workout_logs')
       .select('*')
       .eq('student_id', studentId)
@@ -1678,6 +1724,7 @@ async function loadTodayData(day) {
       const row = rows[record.set_number - 1];
       if (!row) return;
       applyRecordToRow(row, record, isToday);
+      if (isToday) row.dataset.saved = rowSig(record);
     });
     // Carregar hints do último treino para as séries que não têm log hoje
     // (por série, não por exercício inteiro — senão salvar a 1ª série apaga
@@ -1786,8 +1833,8 @@ function markSaved(row, ordem) {
 // Não existe botão Salvar: cada exercício se grava sozinho quando o aluno
 // para de digitar, sai do campo ou toca na bolinha. Com o botão, esquecer de
 // apertar e fechar o app perdia o que foi digitado.
-// A unidade gravada continua sendo o EXERCÍCIO (apaga o de hoje e reinsere
-// todas as séries); só o gatilho mudou.
+// Cada gravação leva só as séries que mudaram NESTE aparelho: aluno e professor
+// podem preencher o mesmo exercício ao mesmo tempo sem um apagar o do outro.
 const AUTOSAVE_DELAY = 1500; // ms parado depois de digitar
 const autosaveState = {};    // cardId -> { timer, running, again, dirty }
 
@@ -1848,7 +1895,7 @@ async function persistExercise(cardId, opts) {
   const exerciseName = card.dataset.exercise;
   const sessionDate = getDateForDay(day);
   const rows = card.querySelectorAll('.set-row:not(.set-header)');
-  const records = [];
+  const mudou = [];
   rows.forEach((row, i) => {
     const rec = readSetRow(row, i + 1, Object.assign({
       student_id: studentId,
@@ -1856,8 +1903,10 @@ async function persistExercise(cardId, opts) {
       weekday: day,
       exercise_name: exerciseName
     }, planStamp()));
-    if (rec) records.push(rec);
+    const sig = rowSig(rec);
+    if (sig !== (row.dataset.saved || '')) mudou.push({ row, rec, sig, n: i + 1 });
   });
+  const records = mudou.filter(m => m.rec).map(m => m.rec);
 
   // Pergunta antes de gravar; o exercício é salvo com qualquer resposta.
   // Gravação de quem está saindo do app (quiet) não abre confirm.
@@ -1865,17 +1914,22 @@ async function persistExercise(cardId, opts) {
     await offerStartWorkout(day);
   }
 
-  // Deleta registros de hoje deste exercício. Sem séries preenchidas, só
-  // apaga: é assim que o aluno desfaz uma série marcada por engano.
-  const { error: delErr } = await _sb.from('workout_logs')
-    .delete()
-    .eq('student_id', studentId)
-    .eq('session_date', sessionDate)
-    .eq('exercise_name', exerciseName);
-  if (delErr) throw delErr;
+  // Troca os registros de hoje das séries que mudaram. Série esvaziada só
+  // apaga: é assim que o aluno desfaz uma marcada por engano.
+  if (mudou.length > 0) {
+    const { error: delErr } = await trackWrite(_sb.from('workout_logs')
+      .delete()
+      .eq('student_id', studentId)
+      .eq('session_date', sessionDate)
+      .eq('exercise_name', exerciseName)
+      .in('set_number', mudou.map(m => m.n)));
+    if (delErr) throw delErr;
+    mudou.forEach(m => { m.row.dataset.saved = ''; });
+  }
   if (records.length > 0) {
-    const { error: insErr } = await _sb.from('workout_logs').insert(records);
+    const { error: insErr } = await trackWrite(_sb.from('workout_logs').insert(records));
     if (insErr) throw insErr;
+    mudou.forEach(m => { m.row.dataset.saved = m.sig; });
     // Primeira série do dia: a sequência do cabeçalho sobe agora, não só
     // na próxima vez que o app abrir.
     if (!streakTrainedToday && sessionDate === toLocalISO(new Date())) loadStreak();
@@ -1888,6 +1942,194 @@ async function persistExercise(cardId, opts) {
     markSaved(row, jaFeita ? null : ordem++);
   });
   updateNextSet(day);
+  if (mudou.length > 0) notifyPeers();
+}
+
+// === Treino espelhado (aluno e professor ao mesmo tempo) ===
+// O professor abre o treino do aluno no celular dele e os dois preenchem a
+// mesma coisa. Quem grava avisa o outro por um canal do Realtime; o aviso não
+// leva dado nenhum, só diz "mudou", e quem recebe lê do banco com as
+// permissões dele. Se o canal cair, a consulta periódica e a volta para a
+// tela cobrem.
+const PEER_POLL_MS = 20000;
+let loadedDayDate = null; // data que os campos da tela representam
+let writesRunning = 0;    // gravações deste aparelho em andamento
+let writeSeq = 0;         // muda a cada gravação: leitura mais velha é descartada
+let peerChannel = null;
+let peerTimer = null;
+let syncRunning = false;
+let syncAgain = false;
+
+async function trackWrite(query) {
+  writesRunning++;
+  writeSeq++;
+  try { return await query; } finally { writesRunning--; writeSeq++; }
+}
+
+function notifyPeers() {
+  if (!peerChannel) return;
+  try {
+    const p = peerChannel.send({ type: 'broadcast', event: 'mudou', payload: {} });
+    if (p && p.catch) p.catch(() => {});
+  } catch (e) { /* sem canal: o outro lado pega na consulta periódica */ }
+}
+
+function connectPeers() {
+  if (_sb.channel) {
+    try {
+      peerChannel = _sb.channel('treino-' + studentId);
+      peerChannel.on('broadcast', { event: 'mudou' }, () => scheduleSync(250)).subscribe();
+    } catch (e) { console.log('Treino espelhado sem aviso em tempo real:', e); peerChannel = null; }
+  }
+  // Sozinho e sem treino em andamento não há o que acompanhar: não consulta.
+  setInterval(() => {
+    if (viewerMode === 'coach' || (viewerMode === 'student' && currentSessionId)) scheduleSync(0);
+  }, PEER_POLL_MS);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') scheduleSync(0);
+  });
+}
+
+function scheduleSync(ms) {
+  clearTimeout(peerTimer);
+  peerTimer = setTimeout(syncWorkout, ms);
+}
+
+async function syncWorkout() {
+  if (document.visibilityState === 'hidden') return; // a volta para a tela chama de novo
+  if (syncRunning) { syncAgain = true; return; }
+  syncRunning = true;
+  try {
+    do {
+      syncAgain = false;
+      await syncSession();
+      await syncSets();
+    } while (syncAgain);
+  } catch (e) {
+    console.log('Erro ao atualizar o treino:', e);
+  } finally {
+    syncRunning = false;
+  }
+}
+
+// Traz para a tela as séries e os pulos gravados no outro aparelho, sem
+// recarregar o dia: o que está sendo digitado aqui não é tocado.
+async function syncSets() {
+  const day = currentTabDay;
+  const hoje = getTodayDate();
+  if (!day || !isDayToday(day) || loadedDayDate !== hoje) return;
+  const seq = writeSeq;
+  const [logs, skips] = await Promise.all([
+    scopeToPlan(_sb.from('workout_logs')
+      .select('exercise_name, set_number, weight, reps, duration_minutes')
+      .eq('student_id', studentId).eq('weekday', day).eq('session_date', hoje)),
+    scopeToPlan(_sb.from('exercise_skips').select('exercise_name')
+      .eq('student_id', studentId).eq('weekday', day).eq('session_date', hoje))
+  ]);
+  if (logs.error || currentTabDay !== day) return;
+  // Gravou no meio da leitura: o que chegou pode ser de antes. Lê de novo.
+  if (writesRunning || seq !== writeSeq) { scheduleSync(800); return; }
+
+  const doBanco = new Map((logs.data || []).map(r => [r.exercise_name + '|' + r.set_number, r]));
+  const pulados = skips.error ? null : new Set((skips.data || []).map(r => r.exercise_name));
+  let mudou = false;
+  document.querySelectorAll(`.exercise-card[data-day="${day}"]`).forEach(card => {
+    let cardMudou = false;
+    card.querySelectorAll('.set-row:not(.set-header)').forEach((row, i) => {
+      const rec = doBanco.get(card.dataset.exercise + '|' + (i + 1));
+      if (applyPeerRow(row, rec, i + 1)) cardMudou = true;
+    });
+    if (cardMudou) { refreshWeightSuggestions(card); mudou = true; }
+    if (pulados) {
+      const pulado = pulados.has(card.dataset.exercise) && !cardHasSets(card);
+      if (pulado !== card.classList.contains('skipped')) { card.classList.toggle('skipped', pulado); mudou = true; }
+    }
+  });
+  if (!mudou) return;
+  updateNextSet(day);
+  if (!streakTrainedToday && doBanco.size > 0) loadStreak();
+}
+
+// Devolve true se a linha mudou. Linha com mudança daqui ainda não gravada, ou
+// com o cursor dentro, fica como está.
+function applyPeerRow(row, rec, setNumber) {
+  const salvo = row.dataset.saved || '';
+  const novo = rowSig(rec);
+  if (novo === salvo) return false;
+  if (rowSig(readSetRow(row, setNumber, {})) !== salvo) return false;
+  if (row.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return false;
+  const poe = (sel, v) => { const el = row.querySelector(sel); if (el) el.value = v == null ? '' : v; };
+  poe('.weight-input', rec && rec.weight);
+  poe('.reps-input', rec && rec.reps);
+  poe('.minutes-input', rec && rec.duration_minutes);
+  row.dataset.saved = novo;
+  markSaved(row, 0);
+  return true;
+}
+
+// Estado da sessão em texto, para saber se o outro aparelho iniciou, pausou,
+// encerrou ou reiniciou o treino. Sessão expirada conta como nenhuma.
+function sessionStateOf(s) {
+  if (!s) return '';
+  if (s.ended_at) return s.duration_seconds === null ? '' : s.id + '|fim';
+  return [s.id, s.paused_seconds || 0, s.pause_started_at ? new Date(s.pause_started_at).getTime() : ''].join('|');
+}
+
+function localSessionState() {
+  if (currentSessionId) return [currentSessionId, pausedSeconds, pauseStartedAt || ''].join('|');
+  return todaySessionId ? todaySessionId + '|fim' : '';
+}
+
+async function syncSession() {
+  const seq = writeSeq;
+  let res = null;
+  // Pela sessão aberta, e não pela data: treino que atravessa a meia-noite
+  // sumiria da busca por dia e o cronômetro pararia sozinho.
+  if (currentSessionId) {
+    res = await _sb.from('workout_sessions').select('*').eq('id', currentSessionId).maybeSingle();
+  }
+  if (!res || (!res.error && !res.data)) res = await fetchTodaySession();
+  if (res.error) return;
+  if (writesRunning || seq !== writeSeq) { scheduleSync(800); return; }
+  const s = res.data;
+  if (sessionStateOf(s) === localSessionState()) return;
+
+  const encerraramAgora = !!currentSessionId && s && s.id === currentSessionId
+    && !!s.ended_at && s.duration_seconds !== null;
+  clearSessionState();
+  await applySession(s);
+  followSession();
+  if (encerraramAgora) {
+    closeRestTimer();
+    // O professor encerrou: quem dá a nota do treino é o aluno.
+    if (viewerMode === 'student') openRatingModal(s.id);
+  }
+}
+
+function clearSessionState() {
+  if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+  currentSessionId = null;
+  todaySessionId = null;
+  sessionStartTime = null;
+  pausedSeconds = 0;
+  pauseStartedAt = null;
+  sessionEndDuration = 0;
+  document.getElementById('timerInline').style.color = '';
+  document.querySelectorAll('.session-ended').forEach(el => el.remove());
+}
+
+// No cíclico o professor cai no menu de treinos: se o aluno já começou um,
+// abre direto o que ele está fazendo.
+let runningWorkoutDay = null;
+function followSession() {
+  if (viewerMode !== 'coach' || planMode !== 'cyclic' || currentTabDay || !currentSessionId) return;
+  if ((WORKOUT[runningWorkoutDay] || []).length > 0) openCyclicWorkout(runningWorkoutDay);
+}
+
+function backToPanel() {
+  leavingPage = true;
+  // Espera o que falta gravar: trocar de página cancelaria o envio.
+  flushAutosaves(null, { quiet: true }).finally(() => { location.href = 'professor.html'; });
 }
 
 window.addEventListener('online', () => flushAutosaves());
@@ -2022,14 +2264,15 @@ async function skipExercise(btn) {
     return;
   }
   btn.disabled = true;
-  const { error } = await _sb.from('exercise_skips').upsert(Object.assign({
+  const { error } = await trackWrite(_sb.from('exercise_skips').upsert(Object.assign({
     student_id: studentId,
     session_date: getTodayDate(),
     weekday: card.dataset.day,
     exercise_name: card.dataset.exercise
-  }, planStamp()), { onConflict: 'student_id,session_date,weekday,exercise_name', ignoreDuplicates: true });
+  }, planStamp()), { onConflict: 'student_id,session_date,weekday,exercise_name', ignoreDuplicates: true }));
   btn.disabled = false;
   if (error) { showToast('Não foi possível pular: ' + error.message, true); return; }
+  notifyPeers();
   card.classList.add('skipped');
   updateNextSet(card.dataset.day);
 }
@@ -2037,13 +2280,14 @@ async function skipExercise(btn) {
 async function undoSkip(btn) {
   const card = btn.closest('.exercise-card');
   btn.disabled = true;
-  const { error } = await _sb.from('exercise_skips').delete()
+  const { error } = await trackWrite(_sb.from('exercise_skips').delete()
     .eq('student_id', studentId)
     .eq('session_date', getTodayDate())
     .eq('weekday', card.dataset.day)
-    .eq('exercise_name', card.dataset.exercise);
+    .eq('exercise_name', card.dataset.exercise));
   btn.disabled = false;
   if (error) { showToast('Não foi possível desfazer: ' + error.message, true); return; }
+  notifyPeers();
   card.classList.remove('skipped');
   updateNextSet(card.dataset.day);
 }
@@ -3244,7 +3488,7 @@ function renderExerciseCard(day, exIdx, ex) {
     + `<button type="button" class="focus-open-btn" onclick="enterCardFocus(this.closest('.exercise-card'))">Modo foco</button>`
     + `</div>`;
   // Aparece no lugar das séries quando o aluno pula o exercício
-  html += `<div class="skip-msg"><span>Você pulou este exercício hoje</span>`
+  html += `<div class="skip-msg"><span>${viewerMode === 'coach' ? 'Exercício pulado hoje' : 'Você pulou este exercício hoje'}</span>`
     + `<button type="button" onclick="undoSkip(this)">Desfazer</button></div>`;
   // Exercício sem série: não há o que registrar. Aviso honesto em vez de card vazio.
   if (sets.length === 0) {
@@ -3364,7 +3608,10 @@ function canOfferStartWorkout() {
 async function offerStartWorkout(day) {
   if (startWorkoutDeclined) return;
   if (!isDayToday(day) || !canOfferStartWorkout()) return;
-  if (!confirm('Você ainda não começou o treino. Deseja começar agora?')) {
+  const pergunta = viewerMode === 'coach'
+    ? 'O treino do aluno ainda não foi iniciado. Deseja iniciar agora?'
+    : 'Você ainda não começou o treino. Deseja começar agora?';
+  if (!confirm(pergunta)) {
     startWorkoutDeclined = true;
     return;
   }
@@ -3453,7 +3700,7 @@ function appendDoneMessage() {
     const sumRow = document.createElement('div');
     sumRow.className = 'see-summary-row';
     sumRow.innerHTML = `<button class="end-workout-btn" onclick="openRatingModal('${todaySessionId}')">Ver resumo</button>` +
-      `<button class="end-workout-btn" onclick="openShareModal('${todaySessionId}')">Compartilhar</button>`;
+      `<button class="end-workout-btn share-only" onclick="openShareModal('${todaySessionId}')">Compartilhar</button>`;
     dayEl.appendChild(sumRow);
   }
   const restartRow = document.createElement('div');
@@ -3464,17 +3711,28 @@ function appendDoneMessage() {
 
 let sessionEndDuration = 0;
 
-async function loadTodaySession() {
+// Com o fuso: sem ele o banco lê a data em UTC e o treino começado depois das
+// 21h não aparecia como de hoje.
+function fetchTodaySession() {
   const today = getTodayDate();
-  const { data, error } = await _sb.from('workout_sessions')
+  return _sb.from('workout_sessions')
     .select('*')
     .eq('student_id', studentId)
-    .gte('started_at', today + 'T00:00:00')
-    .lte('started_at', today + 'T23:59:59')
+    .gte('started_at', today + 'T00:00:00' + TZ)
+    .lte('started_at', today + 'T23:59:59' + TZ)
     .order('started_at', { ascending: false })
     .limit(1)
     .maybeSingle();
+}
 
+async function loadTodaySession() {
+  const { data } = await fetchTodaySession();
+  await applySession(data);
+  followSession();
+}
+
+async function applySession(data) {
+  runningWorkoutDay = data && !data.ended_at ? data.weekday : null;
   if (data && !data.ended_at) {
     const elapsed = Math.floor((Date.now() - new Date(data.started_at).getTime()) / 1000);
     const MAX_DURATION = 5 * 60 * 60; // 5 horas em segundos
@@ -3570,16 +3828,20 @@ async function confirmStartWorkout() {
 async function startWorkoutSession() {
   const btn = document.getElementById('timerStartBtn');
   btn.disabled = true;
+  // O outro aparelho pode ter iniciado há um instante: sem conferir, o dia
+  // ficaria com duas sessões.
+  try { await syncSession(); } catch (e) { /* sem rede: o insert abaixo avisa */ }
+  if (currentSessionId || todaySessionId) { btn.disabled = false; return; }
   const weekday = planMode === 'cyclic' ? (currentTabDay || getToday()) : getToday();
 
-  const { data, error } = await _sb.from('workout_sessions')
+  const { data, error } = await trackWrite(_sb.from('workout_sessions')
     .insert(Object.assign({ student_id: studentId, weekday: weekday, started_at: new Date().toISOString() }, planStamp()))
     .select()
-    .single();
+    .single());
+  btn.disabled = false;
 
   if (error) {
     showToast('Erro ao iniciar: ' + error.message, true);
-    btn.disabled = false;
     return;
   }
 
@@ -3593,14 +3855,15 @@ async function startWorkoutSession() {
   timerInterval = setInterval(updateTimerDisplay, 1000);
   updateTimerVisibility();
   showToast('Treino iniciado! Bom treino 💪');
+  notifyPeers();
 }
 
 async function pauseWorkout() {
   if (!currentSessionId || pauseStartedAt) return;
   const now = new Date().toISOString();
-  const { error } = await _sb.from('workout_sessions')
+  const { error } = await trackWrite(_sb.from('workout_sessions')
     .update({ pause_started_at: now })
-    .eq('id', currentSessionId);
+    .eq('id', currentSessionId));
 
   if (error) {
     showToast('Erro ao pausar: ' + error.message, true);
@@ -3609,14 +3872,15 @@ async function pauseWorkout() {
 
   pauseStartedAt = new Date(now).getTime();
   updateTimerVisibility();
+  notifyPeers();
 }
 
 async function resumeWorkout() {
   if (!currentSessionId || !pauseStartedAt) return;
   const newPaused = pausedSeconds + Math.floor((Date.now() - pauseStartedAt) / 1000);
-  const { error } = await _sb.from('workout_sessions')
+  const { error } = await trackWrite(_sb.from('workout_sessions')
     .update({ paused_seconds: newPaused, pause_started_at: null })
-    .eq('id', currentSessionId);
+    .eq('id', currentSessionId));
 
   if (error) {
     showToast('Erro ao retomar: ' + error.message, true);
@@ -3626,6 +3890,7 @@ async function resumeWorkout() {
   pausedSeconds = newPaused;
   pauseStartedAt = null;
   updateTimerVisibility();
+  notifyPeers();
 }
 
 async function stopWorkoutSession() {
@@ -3636,9 +3901,9 @@ async function stopWorkoutSession() {
   if (pauseStartedAt) finalPaused += Math.floor((Date.now() - pauseStartedAt) / 1000);
   const durationSeconds = Math.max(0, Math.floor((Date.now() - sessionStartTime) / 1000) - finalPaused);
 
-  const { error } = await _sb.from('workout_sessions')
+  const { error } = await trackWrite(_sb.from('workout_sessions')
     .update({ ended_at: endedAt, duration_seconds: durationSeconds, paused_seconds: finalPaused, pause_started_at: null })
-    .eq('id', currentSessionId);
+    .eq('id', currentSessionId));
 
   if (error) {
     showToast('Erro ao encerrar: ' + error.message, true);
@@ -3662,6 +3927,7 @@ async function stopWorkoutSession() {
 
   updateTimerVisibility();
   showToast('Treino encerrado! ' + formatDuration(durationSeconds));
+  notifyPeers();
   openRatingModal(endedSessionId);
 }
 
@@ -3804,7 +4070,7 @@ async function loadWorkoutSummary(sessionId) {
     // Já avaliado (resumo reaberto): mostra o que foi dado, sem formulário.
     if (session.rating != null || session.feedback_text) {
       const given = document.getElementById('summaryGiven');
-      given.innerHTML = (session.rating != null ? `Sua nota: <strong>${session.rating}</strong>` : 'Seu comentário:') +
+      given.innerHTML = (session.rating != null ? `${viewerMode === 'coach' ? 'Nota do aluno' : 'Sua nota'}: <strong>${session.rating}</strong>` : (viewerMode === 'coach' ? 'Comentário do aluno:' : 'Seu comentário:')) +
         (session.feedback_text ? `<p>${esc(session.feedback_text)}</p>` : '');
       given.style.display = '';
       document.getElementById('ratingForm').style.display = 'none';
@@ -3971,25 +4237,18 @@ async function submitRating() {
 async function restartWorkout() {
   if (!confirm('Reiniciar o treino de hoje? O tempo registrado será apagado.')) return;
 
-  if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
-
   if (todaySessionId) {
-    const { error } = await _sb.from('workout_sessions').delete().eq('id', todaySessionId);
+    const { error } = await trackWrite(_sb.from('workout_sessions').delete().eq('id', todaySessionId));
     if (error) {
       showToast('Erro ao reiniciar: ' + error.message, true);
       return;
     }
   }
 
-  currentSessionId = null;
-  todaySessionId = null;
-  sessionStartTime = null;
-  pausedSeconds = 0;
-  pauseStartedAt = null;
-  sessionEndDuration = 0;
-  document.querySelectorAll('.session-ended').forEach(el => el.remove());
+  clearSessionState();
   updateTimerVisibility();
   showToast('Treino reiniciado.');
+  notifyPeers();
 }
 
 // === Menu lateral ===
@@ -4119,6 +4378,8 @@ function drawerGo(destino) {
   closeDrawer();
   if (destino !== 'notes') leavingPage = true;
   if (destino === 'notes')    { openNotesModal(); return; }
+  // O professor lança a própria avaliação, então abre a tela completa.
+  if (destino === 'anamnese' && viewerMode === 'self') { location.href = 'anamnese.html?aluno=' + studentId + '&de=treino'; return; }
   if (destino === 'anamnese') { location.href = 'anamnese.html'; return; }
   if (destino === 'weekly')   { location.href = 'evolucao.html#weekly'; return; }
   if (destino === 'monthly')  { location.href = 'evolucao.html#monthly'; return; }
@@ -4180,7 +4441,7 @@ window.addEventListener('popstate', () => {
   if (ignoreNextPop) { ignoreNextPop = false; return; }
   if (!backGuard) return;
   backGuard = false;   // o voltar já tirou a entrada
-  closeTopLayer();     // se outra janela continuar aberta, o observer repõe
+  closeTopLayer();     // se outra janela continuar aberta, o observer repoe
 });
 
 // Voltou de outra página pelo cache do navegador: a tela volta a valer.
@@ -4474,9 +4735,44 @@ function showBlock(state) {
 }
 
 // === Inicialização via auth-guard ===
-guard('student', {
-  onReady: async (session, profile) => {
+// Professor sem ?aluno= abre o próprio treino: o perfil dele é o dono dos
+// registros, sem cadastro de aluno à parte (por isso não ocupa vaga).
+// Devolve o perfil de quem é o treino, ou null se não for aluno dele.
+async function resolveWorkoutOwner(profile) {
+  if (profile.role !== 'trainer') return profile;
+  const alvo = new URLSearchParams(location.search).get('aluno');
+  if (!alvo || alvo === profile.id) {
+    viewerMode = 'self';
+    document.documentElement.classList.add('self-view');
+    document.getElementById('drawerCoachSection').textContent = 'Seu acompanhamento';
+    document.getElementById('drawerConfigDesc').textContent = 'Temas e descanso';
+    return profile;
+  }
+  const { data } = await _sb.from('profiles')
+    .select('id, full_name, gym_name')
+    .eq('id', alvo)
+    .eq('coach_id', profile.id)
+    .maybeSingle();
+  if (!data) return null;
+  viewerMode = 'coach';
+  document.documentElement.classList.add('coach-view');
+  document.getElementById('coachBarName').textContent = data.full_name || 'Aluno';
+  return data;
+}
+
+function emptyPlanHtml() {
+  const texto = viewerMode === 'student'
+    ? 'Seu personal ainda não cadastrou um treino para você.<br>Aguarde ou entre em contato com ele.'
+    : (viewerMode === 'self' ? 'Você ainda não montou o seu treino.' : 'Este aluno ainda não tem um treino ativo.')
+      + `<br><br><button class="start-workout-btn" onclick="leavingPage = true; location.href='treinos.html?aluno=${studentId}'">Montar treino</button>`;
+  return '<div class="empty-state"><div class="empty-icon">📋</div><div class="empty-title">Nenhum treino disponível</div><div class="empty-text">' + texto + '</div></div>';
+}
+
+guard(['student', 'trainer'], {
+  onReady: async (session, loggedProfile) => {
     showLoading();
+    const profile = await resolveWorkoutOwner(loggedProfile);
+    if (!profile) { location.replace('professor.html'); return; }
     studentId = profile.id;
     // Sincroniza tema do perfil (Supabase tem prioridade sobre localStorage)
     if (profile.app_theme) {
@@ -4492,11 +4788,12 @@ guard('student', {
     document.getElementById('drawerName').textContent = profile.full_name || 'Menu';
     document.getElementById('drawerSub').textContent = profile.gym_name || '';
     shareProfile = { name: profile.full_name || '', gym: profile.gym_name || '' };
-    renderPlanValidity(profile.access_expires_at);
+    // No professor essa data é a da assinatura dele, não a de um treino.
+    if (viewerMode === 'student') renderPlanValidity(profile.access_expires_at);
 
     // Orientações e anamnese existem mesmo sem treino cadastrado, então o menu
     // é carregado antes de decidir o que mostrar no corpo da tela.
-    loadTrainerNote();
+    if (viewerMode !== 'coach') loadTrainerNote();
 
     // Carrega plano ativo (com fallback resiliente)
     let plan = null;
@@ -4546,7 +4843,7 @@ guard('student', {
       if (!plan) {
         if (error) console.error('[MeuTreino] Plano não carregado. Erro final:', error.message || error);
         hideLoading();
-        document.getElementById('content').innerHTML = '<div class="empty-state"><div class="empty-icon">📋</div><div class="empty-title">Nenhum treino disponível</div><div class="empty-text">Seu personal ainda não cadastrou um treino para você.<br>Aguarde ou entre em contato com ele.</div></div>';
+        document.getElementById('content').innerHTML = emptyPlanHtml();
         return;
       }
     }
@@ -4604,6 +4901,7 @@ guard('student', {
       renderCyclicView();
       currentTabDay = null;
       await loadTodaySession();
+      connectPeers();
       hideLoading();
     } else {
       // Modo semanal: renderiza tabs normais com subtítulos
@@ -4643,6 +4941,7 @@ guard('student', {
       loadTodayData(today);
       currentTabDay = today;
       await loadTodaySession();
+      connectPeers();
       hideLoading();
     }
   },

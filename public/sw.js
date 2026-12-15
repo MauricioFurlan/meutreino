@@ -1,7 +1,7 @@
-// v6: cronômetro de descanso em arquivo próprio (rest-timer.js). Trocar o nome do
+// v7: treino espelhado entre aluno e professor. Trocar o nome do
 // cache é o que descarta a lista antiga no activate — sem isso o celular
 // continuaria servindo o HTML antigo.
-const CACHE_NAME = 'meutreino-v6';
+const CACHE_NAME = 'meutreino-v7';
 const urlsToCache = [
   '/login.html',
   '/index.html',

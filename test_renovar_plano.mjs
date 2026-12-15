@@ -125,7 +125,7 @@ for (const arquivo of ['professor.html', 'owner.html']) {
 // ====================================================================
 {
   const prof = inlineScript('professor.html');
-  eq('professor salva o vencimento', /access_expires_at: expires/.test(prof), true);
+  eq('professor salva o vencimento', /if \(!euMesmo\) patch\.access_expires_at = expires;/.test(prof), true);
   eq('professor limpa a dica ao abrir o modal',
      /editRenewHint'\)\.textContent = ''/.test(prof), true);
 

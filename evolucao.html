@@ -803,7 +803,8 @@ function showBlock(state) {
 }
 
 // === Init ===
-guard('student', {
+// Professor também entra: vê a evolução do próprio treino.
+guard(['student', 'trainer'], {
   onReady: async (session, profile) => {
     showLoading();
     studentId = profile.id;

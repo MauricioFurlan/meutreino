@@ -2253,6 +2253,11 @@ guard(['trainer', 'student'], {
     const params = new URLSearchParams(location.search);
     studentId = params.get('aluno');
     inviteId = params.get('invite');
+    // Aberta pelo menu do próprio treino do professor: volta para lá.
+    if (params.get('de') === 'treino') {
+      document.getElementById('backBtn').onclick = () => { location.href = 'index.html'; };
+      document.getElementById('backBtn').textContent = '← Treino';
+    }
 
     if (!studentId && !inviteId) { hideLoading(); document.getElementById('panel-form').innerHTML = '<div class="empty-state">Nenhum aluno selecionado.<br><a href="professor.html" style="color:var(--accent);">Voltar</a></div>'; return; }
 

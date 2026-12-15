@@ -138,7 +138,7 @@ eq('erro escreve em .chart-info, não no container',
   try { new vm.Script(evoJs, { filename: 'evolucao.html' }); } catch (e) { erro = e.message; }
   eq('sintaxe ok: evolucao.html', erro, null);
 }
-eq('evolucao é só do aluno', /guard\('student'/.test(evoJs), true);
+eq('evolucao: aluno, ou professor vendo o próprio treino', /guard\(\['student', 'trainer'\]/.test(evoJs), true);
 eq('evolucao usa o próprio id', /studentId = profile\.id;/.test(evoJs), true);
 eq('evolucao carrega metrics.js', /<script src="\/metrics\.js"><\/script>/.test(evoHtml), true);
 eq('evolucao NÃO carrega Chart.js', /chart\.js/.test(evoHtml), false);
