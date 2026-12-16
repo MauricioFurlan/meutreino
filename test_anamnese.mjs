@@ -334,7 +334,7 @@ const rico = [
   eq('modo aluno esconde editar',         /btnEditAssessment'\)\.style\.display = 'none'/.test(initAluno), true);
   eq('modo aluno esconde excluir',        /btnDeleteAssessment'\)\.style\.display = 'none'/.test(initAluno), true);
   eq('modo aluno abre no histórico',      /switchTab\('history'\)/.test(initAluno), true);
-  eq('modo aluno volta para o treino',    /location\.href = 'index\.html'/.test(initAluno), true);
+  eq('modo aluno volta para o treino',    /: 'index\.html'; \}/.test(initAluno), true);
 
   // O botão de PDF continua para os dois papéis (o aluno pode exportar).
   eq('botão de PDF não é escondido no modo aluno',

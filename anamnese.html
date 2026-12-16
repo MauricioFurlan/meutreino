@@ -2253,6 +2253,13 @@ guard(['trainer', 'student'], {
     const params = new URLSearchParams(location.search);
     studentId = params.get('aluno');
     inviteId = params.get('invite');
+    // Aberta enquanto acompanha o treino do aluno: a mesma tela que o aluno vê.
+    // Lançar e editar avaliação continua no painel.
+    if (params.get('de') === 'treino' && studentId && studentId !== profile.id) {
+      await initStudentView({ id: studentId }, profile);
+      hideLoading();
+      return;
+    }
     // Aberta pelo menu do próprio treino do professor: volta para lá.
     if (params.get('de') === 'treino') {
       document.getElementById('backBtn').onclick = () => { location.href = 'index.html'; };
@@ -2302,12 +2309,13 @@ function renderInfoBar(student) {
 
 // Visão do aluno: só leitura. Esconde o formulário de lançamento e os botões de
 // editar/excluir; mantém histórico, gráficos e PDF.
-async function initStudentView(profile) {
+// Com `coach`, é o professor vendo a tela como o aluno dele vê.
+async function initStudentView(profile, coach) {
   STUDENT_VIEW = true;
   studentId = profile.id;
 
-  document.getElementById('pageTitle').textContent = 'Minha anamnese';
-  document.getElementById('backBtn').onclick = () => { location.href = 'index.html'; };
+  document.getElementById('pageTitle').textContent = coach ? 'Anamnese do aluno' : 'Minha anamnese';
+  document.getElementById('backBtn').onclick = () => { location.href = coach ? 'index.html?aluno=' + studentId : 'index.html'; };
   document.getElementById('backBtn').textContent = '← Treino';
   document.getElementById('tabForm').style.display = 'none';
   document.getElementById('btnEditAssessment').style.display = 'none';
@@ -2324,7 +2332,8 @@ async function initStudentView(profile) {
   // Nome do professor para assinar o PDF. O aluno não pode ler a linha do
   // professor em profiles (RLS), então vem por RPC que devolve só o nome.
   // Se a migração ainda não rodou, o PDF sai sem o nome em vez de falhar.
-  try {
+  if (coach) coachInfo = coach;
+  else try {
     const { data: coachName } = await _sb.rpc('my_coach_name');
     if (coachName) coachInfo = { full_name: coachName };
   } catch (e) {

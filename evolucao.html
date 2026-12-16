@@ -186,9 +186,9 @@
   </div>
 
   <div class="header">
-    <button class="nav-btn left" onclick="location.href='index.html'">← Treino</button>
-    <button class="nav-btn right" onclick="location.href='login.html?logout'">Sair</button>
-    <h1>Minha evolução</h1>
+    <button class="nav-btn left" id="backBtn" onclick="location.href='index.html'">← Treino</button>
+    <button class="nav-btn right" id="logoutBtn" onclick="location.href='login.html?logout'">Sair</button>
+    <h1 id="pageTitle">Minha evolução</h1>
     <div class="subtitle" id="subtitle"></div>
   </div>
 
@@ -249,6 +249,7 @@ function showLoading() { document.getElementById('loadingOverlay').classList.rem
 function hideLoading() { document.getElementById('loadingOverlay').classList.add('hidden'); }
 
 let studentId = null;
+let coachView = false;        // professor vendo a evolução de um aluno (?aluno=ID)
 let PRESCRIBED = new Set();   // dias com treino prescrito no plano ativo
 let PLAN_MODE = 'weekly';     // 'weekly' | 'cyclic'
 let PLAN_DAYS_PER_WEEK = null; // só usado no modo cíclico
@@ -378,13 +379,13 @@ async function loadStreak() {
       labelEl.innerHTML = `treino${current > 1 ? 's' : ''} seguido${current > 1 ? 's' : ''} sem falhar`;
       const parts = [];
       if (todayIsRest) parts.push('<span class="streak-rest">hoje é descanso — sequência preservada</span>');
-      else if (!trainedToday) parts.push('hoje ainda conta se você treinar');
-      if (best > current) parts.push(`seu recorde: ${best}`);
+      else if (!trainedToday) parts.push(coachView ? 'hoje ainda conta se treinar' : 'hoje ainda conta se você treinar');
+      if (best > current) parts.push(`${coachView ? '' : 'seu '}recorde: ${best}`);
       subEl.innerHTML = parts.join(' · ');
     } else {
       labelEl.textContent = 'Sequência zerada';
       subEl.innerHTML = lastTrained
-        ? `último treino em ${formatDayMonth(lastTrained)}${best > 0 ? ` · seu recorde: ${best}` : ''}`
+        ? `último treino em ${formatDayMonth(lastTrained)}${best > 0 ? ` · ${coachView ? '' : 'seu '}recorde: ${best}` : ''}`
         : 'nenhum treino registrado ainda';
     }
   }
@@ -502,12 +503,12 @@ async function loadWeekly() {
 
     html += `<div class="resume-card"><h3>Frequência</h3>`;
     html += totalDays > 0
-      ? statRow('Presença', `${attended}/${totalDays} dias do seu plano (${percent}%)`)
+      ? statRow('Presença', `${attended}/${totalDays} dias do ${coachView ? '' : 'seu '}plano (${percent}%)`)
       : statRow('Presença', `${attended} treino${attended !== 1 ? 's' : ''}`);
     if (extras > 0) html += statRow('Treinos extras', `+${extras} em dia de descanso`, 'up');
     html += PRESCRIBED.size > 0
-      ? `<div class="hint">Seu plano: ${[...PRESCRIBED].join(', ')}</div>`
-      : `<div class="hint warn">Você ainda não tem treino ativo — sem isso não é possível calcular faltas.</div>`;
+      ? `<div class="hint">${coachView ? 'Plano' : 'Seu plano'}: ${[...PRESCRIBED].join(', ')}</div>`
+      : `<div class="hint warn">${coachView ? 'O aluno' : 'Você'} ainda não tem treino ativo — sem isso não é possível calcular faltas.</div>`;
     html += `</div>`;
 
     // Volume por dia
@@ -691,12 +692,12 @@ async function loadMonthly() {
 
     const freqPercent = totalTrainingDays > 0 ? Math.round((totalAttended / totalTrainingDays) * 100) : 0;
     html += totalTrainingDays > 0
-      ? statRow('Frequência', `${totalAttended}/${totalTrainingDays} dias do seu plano (${freqPercent}%)`)
+      ? statRow('Frequência', `${totalAttended}/${totalTrainingDays} dias do ${coachView ? '' : 'seu '}plano (${freqPercent}%)`)
       : statRow('Treinos', trainedDates.size);
     if (extras > 0) html += statRow('Treinos extras', `+${extras} em dia de descanso`, 'up');
     html += `<div class="hint center">🟢 treinou &nbsp; 🔴 faltou &nbsp; ⚫ descanso</div>`;
     if (PRESCRIBED.size === 0) {
-      html += `<div class="hint center warn">Você ainda não tem treino ativo — sem isso não é possível calcular faltas.</div>`;
+      html += `<div class="hint center warn">${coachView ? 'O aluno' : 'Você'} ainda não tem treino ativo — sem isso não é possível calcular faltas.</div>`;
     }
     html += '</div>';
 
@@ -803,10 +804,29 @@ function showBlock(state) {
 }
 
 // === Init ===
-// Professor também entra: vê a evolução do próprio treino.
+// Professor também entra: vê a evolução do próprio treino ou, com ?aluno=ID, a
+// de um aluno dele. Devolve null se o aluno não for dele.
+async function resolveStudent(profile) {
+  const alvo = profile.role === 'trainer' && new URLSearchParams(location.search).get('aluno');
+  if (!alvo || alvo === profile.id) return profile;
+  const { data } = await _sb.from('profiles')
+    .select('id, full_name')
+    .eq('id', alvo)
+    .eq('coach_id', profile.id)
+    .maybeSingle();
+  if (!data) return null;
+  coachView = true;
+  document.getElementById('pageTitle').textContent = 'Evolução do aluno';
+  document.getElementById('logoutBtn').style.display = 'none';
+  document.getElementById('backBtn').onclick = () => { location.href = 'index.html?aluno=' + data.id; };
+  return data;
+}
+
 guard(['student', 'trainer'], {
-  onReady: async (session, profile) => {
+  onReady: async (session, loggedProfile) => {
     showLoading();
+    const profile = await resolveStudent(loggedProfile);
+    if (!profile) { location.replace('professor.html'); return; }
     studentId = profile.id;
     document.getElementById('subtitle').textContent = profile.full_name || '';
 

@@ -88,8 +88,9 @@
     }
     /* Professor acompanhando o treino do aluno (o aluno treina com o celular
        guardado e o professor anota as séries por ele): a barra fica
-       presa no topo para nunca haver dúvida de quem é o treino na tela. Some o que é só do aluno
-       (menu, nota do treino, compartilhar). */
+       presa no topo para nunca haver dúvida de quem é o treino na tela. No resto ele vê o mesmo
+       que o aluno vê, menos a nota do treino (quem dá é o aluno) e o que é da
+       conta e do aparelho (configurações e sair). */
     .coach-bar {
       display: none; align-items: center; gap: 12px; padding: 8px 12px;
       background: var(--bg-secondary); border-bottom: 1px solid var(--accent);
@@ -105,9 +106,8 @@
       display: block; font-size: var(--fs-md); color: var(--text);
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
-    .coach-view .menu-btn, .coach-view .share-only, .coach-view #summaryShareBtn,
-    .coach-view .summary-divider, .coach-view #ratingForm { display: none !important; }
-    .coach-view .header-streak { left: 14px; }
+    .coach-view .summary-divider, .coach-view #ratingForm,
+    .coach-view .not-coach { display: none !important; }
     .drawer-item.self-only { display: none; }
     .self-view .drawer-item.self-only { display: flex; }
     .tabs {
@@ -1272,25 +1272,25 @@
       <button class="drawer-item" onclick="drawerGo('anamnese')">
         <span class="di-text">
           <span class="di-label">Resultado da anamnese</span>
-          <span class="di-desc">Suas medidas e a evolução delas</span>
+          <span class="di-desc" id="drawerAnamneseDesc">Suas medidas e a evolução delas</span>
         </span>
       </button>
-      <div class="drawer-section">Sua evolução</div>
+      <div class="drawer-section" id="drawerEvolucaoSection">Sua evolução</div>
       <button class="drawer-item" onclick="drawerGo('weekly')">
         <span class="di-text">
           <span class="di-label">Evoluções</span>
           <span class="di-desc">Presença, volume, tempo e cardio</span>
         </span>
       </button>
-      <div class="drawer-section">Preferências</div>
-      <button class="drawer-item" onclick="location.href='config.html'">
+      <div class="drawer-section not-coach">Preferências</div>
+      <button class="drawer-item not-coach" onclick="location.href='config.html'">
         <span class="di-text">
           <span class="di-label">Configurações</span>
           <span class="di-desc" id="drawerConfigDesc">Temas, descanso e lembretes</span>
         </span>
       </button>
     </div>
-    <div class="drawer-footer">
+    <div class="drawer-footer not-coach">
       <button class="drawer-item drawer-item-logout" onclick="openLogoutModal()">
         <span class="di-text">
           <span class="di-label">Sair</span>
@@ -4520,6 +4520,15 @@ function drawerGo(destino) {
   closeDrawer();
   if (destino !== 'notes') leavingPage = true;
   if (destino === 'notes')    { openNotesModal(); return; }
+  // Acompanhando o aluno: as mesmas telas que ele vê, com os dados dele. Espera
+  // o que falta gravar, como no Voltar.
+  if (viewerMode === 'coach') {
+    const url = destino === 'anamnese'
+      ? 'anamnese.html?aluno=' + studentId + '&de=treino'
+      : 'evolucao.html?aluno=' + studentId + '#' + destino;
+    flushAutosaves(null, { quiet: true }).finally(() => { location.href = url; });
+    return;
+  }
   // O professor lança a própria avaliação, então abre a tela completa.
   if (destino === 'anamnese' && viewerMode === 'self') { location.href = 'anamnese.html?aluno=' + studentId + '&de=treino'; return; }
   if (destino === 'anamnese') { location.href = 'anamnese.html'; return; }
@@ -4837,6 +4846,8 @@ async function loadTrainerNote() {
     // Orientação nova (ou nunca aberta) → ponto vermelho no hamburger.
     // O menu esconde as Orientações atrás de um toque; sem o aviso o aluno
     // perderia o recado do professor sem saber que existia.
+    // O professor é quem escreveu: para ele não é novidade.
+    if (viewerMode === 'coach') return;
     let seen = '';
     try { seen = localStorage.getItem(noteSeenKey()) || ''; } catch (e) {}
     if (seen !== (trainerNoteUpdated || '1')) {
@@ -4950,7 +4961,7 @@ async function resolveWorkoutOwner(profile) {
     return profile;
   }
   const { data } = await _sb.from('profiles')
-    .select('id, full_name, gym_name')
+    .select('id, full_name, gym_name, access_expires_at')
     .eq('id', alvo)
     .eq('coach_id', profile.id)
     .maybeSingle();
@@ -4958,6 +4969,9 @@ async function resolveWorkoutOwner(profile) {
   viewerMode = 'coach';
   document.documentElement.classList.add('coach-view');
   document.getElementById('coachBarName').textContent = data.full_name || 'Aluno';
+  document.getElementById('drawerCoachSection').textContent = 'Acompanhamento';
+  document.getElementById('drawerAnamneseDesc').textContent = 'Medidas do aluno e a evolução delas';
+  document.getElementById('drawerEvolucaoSection').textContent = 'Evolução do aluno';
   return data;
 }
 
@@ -4989,12 +5003,12 @@ guard(['student', 'trainer'], {
     document.getElementById('drawerName').textContent = profile.full_name || 'Menu';
     document.getElementById('drawerSub').textContent = profile.gym_name || '';
     shareProfile = { name: profile.full_name || '', gym: profile.gym_name || '' };
-    // No professor essa data é a da assinatura dele, não a de um treino.
-    if (viewerMode === 'student') renderPlanValidity(profile.access_expires_at);
+    // No treino do próprio professor essa data é a da assinatura dele.
+    if (viewerMode !== 'self') renderPlanValidity(profile.access_expires_at);
 
     // Orientações e anamnese existem mesmo sem treino cadastrado, então o menu
     // é carregado antes de decidir o que mostrar no corpo da tela.
-    if (viewerMode !== 'coach') loadTrainerNote();
+    loadTrainerNote();
 
     // Carrega plano ativo (com fallback resiliente)
     let plan = null;
