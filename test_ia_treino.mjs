@@ -107,7 +107,7 @@ const parseWeight = vm.runInNewContext(`${fnFrom(ed, 'parseWeight')}; parseWeigh
 eq('peso aceita vírgula; vazio, zero e texto = sem sugestão', ['22,5', '40', '', '0', 'abc'].map(parseWeight), [22.5, 40, null, null, null]);
 eq('editor salva o peso da série', /weight: si\.classList/.test(fnFrom(ed, 'extractExerciseData')), true);
 const idx = read('index.html');
-const fill = vm.runInNewContext(`const rowRef = (r) => r.ref;${fnFrom(idx, 'fillRowFromSuggestion')}; fillRowFromSuggestion`);
+const fill = vm.runInNewContext(`const rowRef = (r) => r.ref;${fnFrom(idx, 'prescribedReps')};${fnFrom(idx, 'fillRowFromSuggestion')}; fillRowFromSuggestion`);
 const linha = (ref) => {
   const wi = { value: '', dataset: { suggested: '40' } }, ri = { value: '', dataset: {} };
   return { wi, ref, dataset: {}, querySelector: (s) => (s === '.weight-input' ? wi : s === '.reps-input' ? ri : null) };

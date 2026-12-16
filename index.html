@@ -1663,10 +1663,57 @@ function rowValues(row) {
   }
   return {
     weight: row.querySelector('.weight-input')?.value,
-    reps: row.querySelector('.reps-input')?.value,
+    reps: rowReps(row),
     duration_minutes: null
   };
 }
+
+// Repetições pedidas na ficha, para a série em que só o peso foi marcado:
+// faixa vale o maior valor ('10-12' → 12), número único vale ele mesmo. O que
+// vem depois não conta ('8-12 + drop', '10 cada lado'). Texto sem número
+// ('até falha') ou tempo ('40 min') não vira repetição.
+function prescribedReps(texto) {
+  const m = String(texto || '').trim().match(/^(\d+)(?:\s*(?:-|–|—|\/|a|até)\s*(\d+))?(?!\d)\s*(.*)$/i);
+  if (!m || /^(min|seg|s\b|")/i.test(m[3])) return '';
+  const n = Math.max(Number(m[1]), Number(m[2] || 0));
+  return n > 0 ? String(n) : '';
+}
+
+// Repetições que valem para a linha: as digitadas ou, só com o peso, as da ficha.
+function rowReps(row) {
+  const ri = row.querySelector('.reps-input');
+  if (!ri) return '';
+  if (ri.value) return ri.value;
+  return row.querySelector('.weight-input')?.value ? prescribedReps(ri.dataset.prescribed) : '';
+}
+
+// Mostra no campo o que foi computado. Só ao sair da linha: preencher com o
+// aluno ainda nela faria o "10" dele virar "1210".
+function showAutoReps(row) {
+  const ri = row.querySelector('.reps-input');
+  if (!ri || ri.value) return;
+  const reps = rowReps(row);
+  if (!reps) return;
+  ri.value = reps;
+  ri.dataset.auto = reps;
+}
+
+// Tira a repetição que o app preencheu (a digitada pelo aluno fica).
+function clearAutoReps(row) {
+  const ri = row.querySelector('.reps-input');
+  if (!ri || !ri.dataset.auto) return;
+  if (ri.value === ri.dataset.auto) ri.value = '';
+  delete ri.dataset.auto;
+}
+
+document.addEventListener('focusin', (e) => {
+  // Tocou no campo para corrigir: abre vazio. Se sair sem digitar, volta.
+  if (e.target.matches && e.target.matches('.set-row .reps-input')) clearAutoReps(e.target.closest('.set-row'));
+});
+document.addEventListener('focusout', (e) => {
+  const row = e.target.closest && e.target.closest('.set-row');
+  if (row && !(e.relatedTarget && row.contains(e.relatedTarget) && e.relatedTarget.tagName === 'INPUT')) showAutoReps(row);
+});
 
 function applyMedal(row) {
   const check = row.querySelector('.check-icon');
@@ -1690,7 +1737,7 @@ function resetDayInputs(day) {
     const mi = row.querySelector('.minutes-input');
     const check = row.querySelector('.check-icon');
     if (wi) { wi.value = ''; wi.placeholder = wi.dataset.suggested ? wi.dataset.suggested + ' kg' : '-'; }
-    if (ri) { ri.value = ''; ri.placeholder = ri.dataset.prescribed || ''; }
+    if (ri) { ri.value = ''; delete ri.dataset.auto; ri.placeholder = ri.dataset.prescribed || ''; }
     if (mi) { mi.value = ''; mi.placeholder = mi.dataset.prescribed || 'minutos'; }
     // Tira também o resíduo da animação: sem isso, um Salvar depois da troca
     // de dia não reanimaria a bolinha (a classe já estaria lá). A referência
@@ -1875,7 +1922,7 @@ function readSetRow(row, setNumber, base) {
     });
   }
   const weight = row.querySelector('.weight-input')?.value || '';
-  const reps = row.querySelector('.reps-input')?.value || '';
+  const reps = rowReps(row);
   if (weight === '' && reps === '') return null;
   return Object.assign({}, base, {
     set_type: row.dataset.setType,
@@ -2226,7 +2273,10 @@ document.addEventListener('input', (e) => {
   const input = e.target.closest && e.target.closest('.set-row input');
   const card = input && input.closest('.exercise-card');
   if (!card) return;
-  if (input.classList.contains('weight-input')) refreshWeightSuggestions(card);
+  if (input.classList.contains('weight-input')) {
+    if (!input.value) clearAutoReps(input.closest('.set-row')); // apagou o peso: a série não foi feita
+    refreshWeightSuggestions(card);
+  }
   scheduleAutosave(card.id);
 });
 
@@ -2284,7 +2334,7 @@ function fillRowFromSuggestion(row) {
   const ri = row.querySelector('.reps-input');
   // Sem treino anterior nesta ficha, vale o peso inicial sugerido pelo professor.
   const peso = row.dataset.copyWeight || (ref && ref.weight) || wi.dataset.suggested || '';
-  const reps = (ref && ref.reps) || '';
+  const reps = (ref && ref.reps) || (peso && prescribedReps(ri.dataset.prescribed)) || '';
   if (!peso && !reps) return wi;
   if (peso) wi.value = peso;
   if (!reps) return ri;
@@ -2307,6 +2357,7 @@ function confirmSet(check) {
     }
     st.dirty = true;
   }
+  showAutoReps(row);
   if (st.dirty || !check.classList.contains('done')) runAutosave(card.id);
   if (restPref('auto')) {
     const restBtn = row.querySelector('.rest-timer-btn');

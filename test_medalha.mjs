@@ -99,6 +99,7 @@ const fakeApi = new vm.Script(
   grabFrom(ALUNO, 'setRowRef') + '\n' +
   grabFrom(ALUNO, 'clearRowRef') + '\n' +
   grabFrom(ALUNO, 'rowRef') + '\n' +
+  grabFrom(ALUNO, 'prescribedReps') + '\n' + grabFrom(ALUNO, 'rowReps') + '\n' +
   grabFrom(ALUNO, 'rowValues') + '\n' +
   grabFrom(ALUNO, 'applyMedal') + '\n' +
   '({ setRowRef, clearRowRef, rowRef, applyMedal, MEDALHAS })'
