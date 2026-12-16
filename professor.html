@@ -250,7 +250,7 @@
     /* O treino do próprio professor, acima da lista. Não é aluno: fica fora da
        contagem, da busca e dos filtros. */
     .self-card { border-left-color: #00d5ff; margin-bottom: 18px; }
-    .modal.self .not-self { display: none !important; }
+    .modal.self .not-self, .modal:not(.self) .only-self { display: none !important; }
     .action-btn.danger { border-color: #f44336; color: #f44336; }
     .action-btn.success { border-color: #4caf50; color: #4caf50; }
 
@@ -799,6 +799,11 @@
       <div class="form-group">
         <label>Academia</label>
         <input type="text" id="editGym" placeholder="Nome da academia">
+      </div>
+      <div class="form-group only-self">
+        <label for="editInstagram">Instagram</label>
+        <input type="text" id="editInstagram" placeholder="@seuperfil" maxlength="120" autocapitalize="none" autocorrect="off" spellcheck="false">
+        <div class="reminder-hint">Aparece junto do seu nome na imagem do treino que o aluno compartilha.</div>
       </div>
       <div class="form-group">
         <label>Data de nascimento</label>
@@ -1895,6 +1900,17 @@ function renewPlanMonths() {
     'Novo vencimento: ' + new Date(novo + 'T00:00:00').toLocaleDateString('pt-BR') + ' — confirme em Salvar.';
 }
 
+// Aceita '@perfil', 'perfil' ou o link colado do app. Devolve só o usuário,
+// '' se vazio, ou null se não for um usuário válido do Instagram.
+function parseInstagram(texto) {
+  const t = String(texto || '').trim()
+    .replace(/^(https?:\/\/)?(www\.|m\.)?instagram\.com\//i, '')
+    .replace(/[/?#].*$/, '')
+    .replace(/^@/, '');
+  if (!t) return '';
+  return /^[A-Za-z0-9._]{1,30}$/.test(t) ? t : null;
+}
+
 function openEditModal(studentId) {
   const euMesmo = !!selfProfile && studentId === selfProfile.id;
   const s = euMesmo ? selfProfile : students.find(x => x.id === studentId);
@@ -1906,6 +1922,7 @@ function openEditModal(studentId) {
   document.getElementById('editName').value = s.full_name || '';
   document.getElementById('editExpires').value = s.access_expires_at || '';
   document.getElementById('editGym').value = s.gym_name || '';
+  document.getElementById('editInstagram').value = euMesmo && s.instagram ? '@' + s.instagram : '';
   document.getElementById('editBirth').value = s.birth_date || '';
   document.getElementById('editSex').value = s.sex || '';
   document.getElementById('editRenewMonths').value = '3';
@@ -1932,6 +1949,11 @@ async function confirmEdit() {
   // O vencimento do próprio professor é a assinatura dele: quem mexe é o owner.
   const euMesmo = !!selfProfile && editStudentId === selfProfile.id;
   if (!euMesmo) patch.access_expires_at = expires;
+  else {
+    const insta = parseInstagram(document.getElementById('editInstagram').value);
+    if (insta === null) { showToast('Instagram inválido. Use só o seu usuário, como @seuperfil.', true); return; }
+    patch.instagram = insta || null;
+  }
 
   // Se o novo vencimento está no futuro, reativa o acesso (a suspensão manual continua valendo).
   const student = students.find(s => s.id === editStudentId);
@@ -2150,7 +2172,7 @@ guard('trainer', {
     myId = profile.id;
     // Buscar max_students
     const { data: me } = await _sb.from('profiles')
-      .select('max_students, full_name, email, gym_name, birth_date, sex').eq('id', myId).maybeSingle();
+      .select('max_students, full_name, email, gym_name, birth_date, sex, instagram').eq('id', myId).maybeSingle();
     if (me && me.max_students) maxStudents = me.max_students;
     selfProfile = Object.assign({ full_name: profile.full_name }, me, { id: myId });
     document.getElementById('greeting').textContent = 'Olá ' + (profile.full_name || 'Professor');

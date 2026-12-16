@@ -144,6 +144,11 @@ ok('4 dias depois some', selo(-4) === '');
 ok('mês inteiro não vale mais', selo(20) === '' && selo(-20) === '');
 ok('sem data de nascimento não tem selo', dentro('getBirthdayInfo(null).badge') === '');
 
+// --- Instagram do professor: com @, sem @ ou link colado ---
+const insta = (t) => dentro(`parseInstagram(${JSON.stringify(t)})`);
+ok('instagram: formatos aceitos', ['@mauricio.personal', 'mauricio.personal', ' https://www.instagram.com/mauricio.personal/?igsh=abc ', 'instagram.com/mauricio.personal'].every(t => insta(t) === 'mauricio.personal'));
+ok('instagram: vazio limpa, inválido recusa', insta('') === '' && insta('meu perfil') === null && insta('a'.repeat(31)) === null);
+
 // Viradas de mês e de ano: 31/12 visto de 02/01 é "há 2 dias", não "em 363"
 ok('vira o ano sem se perder', dentro('daysToBirthday(12, 31, new Date(2027, 0, 2))') === -2);
 ok('vira o mês sem se perder', dentro('daysToBirthday(12, 3, new Date(2026, 10, 30))') === 3);

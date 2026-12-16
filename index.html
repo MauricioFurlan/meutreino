@@ -3411,6 +3411,7 @@ restoreRestTimer();
 // === Orientações do professor no exercício ===
 let coachFirstName = ''; // '' até carregar, ou se não houver
 let coachFullName = '';  // assinatura na imagem de compartilhar
+let coachInstagram = ''; // idem, sem o @
 
 function coachNotesTitle() {
   if (viewerMode === 'self') return 'Suas orientações';
@@ -3425,8 +3426,14 @@ function setCoachName(nome) {
 }
 
 async function loadCoachName(loggedProfile) {
-  if (viewerMode === 'coach') { setCoachName(loggedProfile.full_name); return; }
+  if (viewerMode === 'coach') {
+    setCoachName(loggedProfile.full_name);
+    const { data } = await _sb.from('profiles').select('instagram').eq('id', loggedProfile.id).maybeSingle();
+    coachInstagram = (data && data.instagram) || '';
+    return;
+  }
   if (viewerMode !== 'student') return;
+  _sb.rpc('my_coach_instagram').then(({ data }) => { coachInstagram = data || ''; }, () => {});
   try {
     const { data } = await _sb.rpc('my_coach_name');
     if (data) setCoachName(data);
@@ -4389,10 +4396,11 @@ async function openShareModal(sessionId) {
     shareData = {
       kicker: planSubtitles[key] ? nome : 'Treino concluído',
       title: planSubtitles[key] || nome,
-      date: new Date(date + 'T12:00:00').toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' }),
+      date: new Date(date + 'T12:00:00').toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' }),
       name: shareProfile.name,
       gym: shareProfile.gym,
       coach: coachFullName,
+      coachInsta: coachInstagram,
       stats, exercises
     };
     await renderShareImage();
