@@ -238,19 +238,18 @@
     }
     .act-toggle[aria-expanded="true"] { color: #00d5ff; }
     .act-toggle[aria-expanded="true"]::before { transform: translateY(2px) rotate(225deg); }
-    .student-card .act-toggle { position: absolute; top: 2px; right: 54px; z-index: 2; }
-    .student-card.pending .act-toggle { right: 4px; }
-    .student-card .act-head { cursor: pointer; padding-right: 44px; }
-    .student-card.pending .act-head { padding-right: 0; }
-    /* Excluir só com o card aberto: fechado, ficaria encostado na setinha. */
+    /* No rodapé do card, embaixo do liga/desliga. */
+    .student-card .act-toggle { position: absolute; bottom: 2px; right: 10px; height: 32px; z-index: 2; }
+    .student-card .act-head { cursor: pointer; }
+    /* Excluir só com o card aberto, e longe da setinha para não ter toque errado. */
+    .student-card .delete-x { bottom: 62px; right: 26px; }
     .student-card:not(.open) .delete-x { display: none; }
     /* Número ímpar de ações: a última fecha a fileira. */
-    .student-card.open .action-btn:last-child:nth-child(odd) { grid-column: 1 / -1; }
+    .student-card.open:not(.self-card) .action-btn:last-child:nth-child(odd) { grid-column: 1 / -1; }
 
     /* O treino do próprio professor, acima da lista. Não é aluno: fica fora da
        contagem, da busca e dos filtros. */
     .self-card { border-left-color: #00d5ff; margin-bottom: 18px; }
-    .self-card .student-info { padding-right: 0; }
     .modal.self .not-self { display: none !important; }
     .action-btn.danger { border-color: #f44336; color: #f44336; }
     .action-btn.success { border-color: #4caf50; color: #4caf50; }
@@ -602,6 +601,8 @@
 
       .desk-only { display: block; }
       .self-card { padding: 14px 18px; margin-bottom: 20px; }
+      .self-card .act-toggle { bottom: auto; top: 50%; margin-top: -18px; width: 36px; height: 36px; border-radius: 8px; }
+      .self-card .act-toggle:hover { background: #1b2027; color: #00d5ff; }
       .self-card .student-info { display: flex; align-items: center; gap: 12px 24px; flex-wrap: wrap; }
       .self-card .self-who { flex: 1; min-width: 200px; }
       .self-card .actions { display: flex; flex-wrap: wrap; margin: 0; }
@@ -1051,7 +1052,7 @@ function setReminderTo(aluno) {
   document.getElementById('reminderHint').textContent = !aluno
     ? 'Só você vê. Aparece no seu painel 5 dias antes da data, até o dia do lembrete. Para parar o aviso, remova o lembrete.'
     : (pendente ? 'Aparece no app quando o aluno fizer o primeiro acesso, até a data escolhida.'
-      : 'Aparece no sino do app do aluno até ele marcar como lida ou até a data escolhida. Se ele ativou as notificações, recebe uma ao enviar e outra no dia.');
+      : 'Aparece no sino do app do aluno até ele marcar como lida ou até a data escolhida. Se ele ativou as notificações, recebe uma ao enviar e outra no dia, às 8h.');
   renderReminderSuggestions();
 }
 
@@ -1410,20 +1411,15 @@ function renderSelfCard() {
   if (!selfProfile) { box.innerHTML = ''; return; }
   const id = selfProfile.id;
   box.innerHTML = `
-    <div class="student-card self-card">
+    <div class="student-card self-card ${actIsOpen('self', id) ? 'open' : ''}">
+      ${actToggle('self', id)}
       <div class="student-info">
-        <div class="self-who">
+        <div class="self-who act-head" onclick="headTap(event,'self','${id}')">
           <div class="student-name"><span class="student-name-text">Meu treino</span></div>
           <div class="student-meta">${esc(selfProfile.full_name)} · não conta no limite de alunos</div>
           ${getSessionHtml(id)}
         </div>
-        <div class="actions">
-          <button class="action-btn train" onclick="location.href='index.html'">Treinar</button>
-          <button class="action-btn" onclick="location.href='treinos.html?aluno=${id}'">Montar treino</button>
-          <button class="action-btn" onclick="location.href='treinador.html?aluno=${id}'">Resultados</button>
-          <button class="action-btn" onclick="location.href='anamnese.html?aluno=${id}'">Anamnese</button>
-          <button class="action-btn" onclick="openEditModal('${id}')">Meus dados</button>
-        </div>
+        ${cardActions('self', id)}
       </div>
     </div>`;
 }
@@ -1431,7 +1427,7 @@ function renderSelfCard() {
 // === Ações do aluno (setinha do card) ===
 // Um aluno aberto por vez. Guardado fora do HTML porque a lista é redesenhada
 // a cada atualização e ele precisa continuar aberto.
-let openAct = null; // 'student:ID' | 'invite:ID'
+let openAct = null; // 'student:ID' | 'invite:ID' | 'self:ID' (Meu treino)
 
 const actIsOpen = (kind, id) => openAct === kind + ':' + id;
 
@@ -1443,7 +1439,7 @@ function actToggle(kind, id) {
 function actButtons(cls, kind, id) {
   if (!actIsOpen(kind, id)) return '';
   return actItems(kind, id).map(([label], i) =>
-    `<button type="button" class="${cls}" onclick="runAct('${kind}','${id}',${i})">${label}</button>`).join('');
+    `<button type="button" class="${cls}${label === 'Treinar' ? ' train' : ''}" onclick="runAct('${kind}','${id}',${i})">${label}</button>`).join('');
 }
 
 function cardActions(kind, id) {
@@ -1460,6 +1456,7 @@ function runAct(kind, id, i) { actItems(kind, id)[i][1](); }
 
 function toggleAct(kind, id) {
   openAct = actIsOpen(kind, id) ? null : kind + ':' + id;
+  renderSelfCard();
   renderStudents();
   // A lista foi redesenhada: devolve o foco para a mesma setinha.
   const b = document.querySelector(`.act-toggle[data-act="${kind}:${id}"]`);
@@ -1478,6 +1475,13 @@ function actItems(kind, id) {
     ['Anamnese', ir('anamnese.html?invite=' + id)],
     ['Anotações', ir('anotacoes.html?invite=' + id)],
     ['Lembretes', () => openReminders('invite', id)]
+  ];
+  if (kind === 'self') return [
+    ['Treinar', ir('index.html')],
+    ['Montar treino', ir('treinos.html?aluno=' + id)],
+    ['Resultados', ir('treinador.html?aluno=' + id)],
+    ['Anamnese', ir('anamnese.html?aluno=' + id)],
+    ['Meus dados', () => openEditModal(id)]
   ];
   const n = reminderCount(id);
   return [
