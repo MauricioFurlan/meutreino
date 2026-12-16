@@ -105,7 +105,7 @@ eq('erro escreve em .chart-info, não no container',
   const api = new vm.Script(
     grabFrom(METRICS, 'toLocalISO') + '\n' +
     grabFrom(METRICS, 'formatDayMonth') + '\n' +
-    'const CHART_WINDOW_WEEKS = 12;\n' +
+    'const CHART_WINDOW_WEEKS = 12; const viewerMode = "student";\n' +
     grabFrom(idxJs, 'frequencyHtml') + '\n' +
     '({ frequencyHtml })'
   ).runInNewContext();

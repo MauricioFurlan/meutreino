@@ -227,9 +227,10 @@
       line-height: 1.1;
     }
     .action-btn:active { opacity: 0.6; }
-    /* Treinar (o próprio treino, ou junto com o aluno): linha inteira da grade,
-       é o único botão que leva para a tela de treino. */
+    /* Treinar (o treino do próprio professor): linha inteira da grade. */
     .action-btn.train { grid-column: 1 / -1; border-color: #00d5ff; color: #00d5ff; font-weight: 600; }
+    /* Número ímpar de ações no aluno: a última fecha a fileira. */
+    .student-card:not(.self-card) .action-btn:last-child:nth-child(odd) { grid-column: 1 / -1; }
 
     /* O treino do próprio professor, acima da lista. Não é aluno: fica fora da
        contagem, da busca e dos filtros. */
@@ -581,7 +582,7 @@
       .self-card .actions { display: flex; flex-wrap: wrap; margin: 0; }
       .self-card .action-btn { min-height: 0; padding: 8px 12px; font-size: var(--fs-xs); font-weight: 600; border-color: #2a3442; color: #c9d1d9; }
       .self-card .action-btn:hover { border-color: #00d5ff; color: #00d5ff; }
-      .self-card .action-btn.train, .r-act.train { border-color: #00d5ff; color: #00d5ff; }
+      .self-card .action-btn.train { border-color: #00d5ff; color: #00d5ff; }
       .empty-state { background: #101419; border: 1px solid #232a33; border-radius: 14px; }
 
       /* Modais um pouco mais largos e com hover nos botões */
@@ -1435,10 +1436,10 @@ function renderStudents() {
           </div>
           ${getSessionHtml(s.id)}
           <div class="actions">
-            <button class="action-btn train" onclick="location.href='index.html?aluno=${s.id}'">Treinar junto</button>
             <button class="action-btn" onclick="openEditModal('${s.id}')">Renovar</button>
             <button class="action-btn" onclick="location.href='treinador.html?aluno=${s.id}'">Resultados</button>
             <button class="action-btn" onclick="location.href='treinos.html?aluno=${s.id}'">Treinos</button>
+            <button class="action-btn" onclick="location.href='index.html?aluno=${s.id}'">Acompanhar treino</button>
             <button class="action-btn" onclick="location.href='anamnese.html?aluno=${s.id}'">Anamnese</button>
             <button class="action-btn" onclick="location.href='anotacoes.html?aluno=${s.id}'">Anotações</button>
             <button class="action-btn" onclick="openReminders('student','${s.id}')">Lembretes${reminderCount(s.id) ? ' (' + reminderCount(s.id) + ')' : ''}</button>
@@ -1961,9 +1962,9 @@ function renderStudentsTable(lista, convites) {
       <td class="r-today">${deskTodayCell(s.id)}${deskSeqCell(s.id)}</td>
       <td>${deskAccessCell(s, status)}</td>
       <td><div class="r-actions">
-        <a class="r-act train" href="index.html?aluno=${s.id}">Treinar junto</a>
         <a class="r-act" href="treinador.html?aluno=${s.id}">Resultados</a>
         <a class="r-act" href="treinos.html?aluno=${s.id}">Treinos</a>
+        <a class="r-act" href="index.html?aluno=${s.id}">Acompanhar treino</a>
         <a class="r-act" href="anamnese.html?aluno=${s.id}">Anamnese</a>
         <a class="r-act" href="anotacoes.html?aluno=${s.id}">Anotações</a>
         <button class="r-act" onclick="openReminders('student','${s.id}')">Lembretes${nRem ? `<span class="cnt">${nRem}</span>` : ''}</button>

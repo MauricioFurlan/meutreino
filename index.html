@@ -86,8 +86,9 @@
     .sticky-top {
       position: sticky; top: 0; z-index: 99; background: var(--bg-header);
     }
-    /* Professor acompanhando o treino do aluno: a barra fica presa no topo para
-       nunca haver dúvida de quem é o treino na tela. Some o que é só do aluno
+    /* Professor acompanhando o treino do aluno (o aluno treina com o celular
+       guardado e o professor anota as séries por ele): a barra fica
+       presa no topo para nunca haver dúvida de quem é o treino na tela. Some o que é só do aluno
        (menu, nota do treino, compartilhar). */
     .coach-bar {
       display: none; align-items: center; gap: 12px; padding: 8px 12px;
@@ -1302,7 +1303,7 @@
   <div class="sticky-top" id="stickyTop">
     <div class="coach-bar">
       <button type="button" onclick="backToPanel()">Voltar</button>
-      <div class="coach-bar-text">Treinando com<strong id="coachBarName"></strong></div>
+      <div class="coach-bar-text">Acompanhando o treino de<strong id="coachBarName"></strong></div>
     </div>
     <div class="tabs" id="tabs"></div>
     <!-- Botão iniciar treino (discreto, abaixo das tabs, só no dia atual) -->
@@ -2006,8 +2007,9 @@ async function persistExercise(cardId, opts) {
 }
 
 // === Treino espelhado (aluno e professor ao mesmo tempo) ===
-// O professor abre o treino do aluno no celular dele e os dois preenchem a
-// mesma coisa. Quem grava avisa o outro por um canal do Realtime; o aviso não
+// O aluno guarda o celular e o professor anota as séries pelo app dele. Se o
+// aluno também estiver com o treino aberto, os dois preenchem a mesma coisa.
+// Quem grava avisa o outro por um canal do Realtime; o aviso não
 // leva dado nenhum, só diz "mudou", e quem recebe lê do banco com as
 // permissões dele. Se o canal cair, a consulta periódica e a volta para a
 // tela cobrem.
@@ -2860,7 +2862,7 @@ function frequencyHtml(dates) {
     return `<span class="freq-dot${hit ? '' : ' missed'}" title="Semana de ${formatDayMonth(w)}"></span>`;
   }).join('');
 
-  return `<div class="frequency">Você fez em <strong>${attended}/${CHART_WINDOW_WEEKS} semanas (${percent}%)</strong>` +
+  return `<div class="frequency">${viewerMode === 'coach' ? 'Fez' : 'Você fez'} em <strong>${attended}/${CHART_WINDOW_WEEKS} semanas (${percent}%)</strong>` +
     `<div class="freq-dots">${dots}</div>` +
     `<div style="margin-top:4px;font-size: var(--fs-2xs);">🟢 fez &nbsp; 🔴 não fez &nbsp;·&nbsp; mais antiga → esta semana</div></div>`;
 }
