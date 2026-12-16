@@ -51,7 +51,7 @@ eq('sobrou span de ícone vazio?', /di-icon/.test(HTML), false);
 // Os destinos do menu seguem os mesmos, só sem a figurinha na frente.
 eq('itens do menu continuam nomeados',
    [...drawerHtml.matchAll(/class="di-label">([^<]+)</g)].map(m => m[1]),
-   ['Painel do professor', 'Orientações', 'Resultado da anamnese', 'Evoluções', 'Configurações', 'Sair']);
+   ['Painel do professor', 'Orientações', 'Lembretes', 'Resultado da anamnese', 'Evoluções', 'Configurações', 'Sair']);
 
 // ====================================================================
 // 2. Prazo do acompanhamento

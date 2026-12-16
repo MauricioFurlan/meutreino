@@ -212,14 +212,11 @@
     /* Botões de ação: grade de 2 colunas, não flex-wrap. Em fileira livre a
        largura seguia o texto ("Renovar" curto, "📊 Resultados" comprido) e a
        última linha ficava com um botão solto pela metade. Na grade todos têm
-       a mesma largura e o mesmo alvo de toque, e as 6 ações fecham 3 fileiras
-       certinhas (os cards de convite, com 4, fecham 2). */
+       a mesma largura e o mesmo alvo de toque. Só o card "Meu treino" usa:
+       as ações dos alunos ficam no menu Opções. */
     .actions { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 10px; }
-    /* Renovar / Resultados / Treinos / Anamnese / Anotações: são o caminho
-       para todas as telas do aluno e ficavam com ~29px de altura, difícil de
-       acertar em celular pequeno. min-height 44px é o alvo de toque mínimo do
-       iOS; inline-flex centra o texto dentro dessa altura. Eles já quebram
-       linha (.actions tem flex-wrap), então crescer só ocupa mais uma fileira. */
+    /* min-height 44px é o alvo de toque mínimo do iOS; inline-flex centra o
+       texto dentro dessa altura. */
     .action-btn {
       padding: 10px 14px; border: 1px solid #555; border-radius: 8px; background: none;
       color: #ccc; font-size: var(--fs-sm); cursor: pointer; font-weight: 500;
@@ -229,8 +226,22 @@
     .action-btn:active { opacity: 0.6; }
     /* Treinar (o treino do próprio professor): linha inteira da grade. */
     .action-btn.train { grid-column: 1 / -1; border-color: #00d5ff; color: #00d5ff; font-weight: 600; }
-    /* Número ímpar de ações no aluno: a última fecha a fileira. */
-    .student-card:not(.self-card) .action-btn:last-child:nth-child(odd) { grid-column: 1 / -1; }
+    /* Ações do aluno: um botão só no card; a lista abre por cima (#actMenu). */
+    .act-open { width: 100%; margin-top: 10px; }
+    .act-open[aria-expanded="true"] { border-color: #00d5ff; color: #00d5ff; }
+    .act-menu {
+      position: fixed; z-index: 950; display: none; flex-direction: column; overflow-y: auto;
+      background: #161b22; border: 1px solid #2a3442; border-radius: 12px; padding: 6px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6);
+    }
+    .act-menu.show { display: flex; }
+    .act-menu button {
+      background: none; border: none; border-radius: 8px; color: #e0e0e0; text-align: left;
+      font-family: inherit; font-size: var(--fs-base); font-weight: 500;
+      min-height: 44px; padding: 10px 12px; cursor: pointer; flex-shrink: 0;
+    }
+    .act-menu button:hover, .act-menu button:focus-visible { background: #232a33; color: #00d5ff; outline: none; }
+    .act-menu button:active { opacity: 0.6; }
 
     /* O treino do próprio professor, acima da lista. Não é aluno: fica fora da
        contagem, da busca e dos filtros. */
@@ -305,6 +316,13 @@
     .reminder-item-date { font-size: var(--fs-xs); color: #00d5ff; font-weight: 700; }
     .reminder-item.overdue .reminder-item-date { color: #f44336; }
     .reminder-item-msg { font-size: var(--fs-sm); color: #ccc; overflow-wrap: anywhere; }
+    .reminder-item-to { font-size: var(--fs-2xs); color: #888; }
+    .reminder-to { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .reminder-to button {
+      min-height: 44px; border: 1px solid #232a33; border-radius: 8px; background: #08090c;
+      color: #999; font-family: inherit; font-size: var(--fs-sm); font-weight: 600; cursor: pointer;
+    }
+    .reminder-to button.on { border-color: #00d5ff; color: #00d5ff; }
     .reminder-item-remove {
       flex-shrink: 0; background: none; border: 1px solid #444; color: #999;
       font-size: var(--fs-2xs); padding: 8px 12px; border-radius: 8px; cursor: pointer;
@@ -554,7 +572,6 @@
       }
       .link-btn:hover { text-decoration: underline; }
 
-      .r-actions { display: flex; gap: 6px; flex-wrap: wrap; min-width: 220px; }
       .r-act {
         display: inline-flex; align-items: center; padding: 6px 10px; border-radius: 8px;
         border: 1px solid #2a3442; color: #c9d1d9; background: #0c1015; text-decoration: none;
@@ -562,7 +579,7 @@
         transition: border-color 0.12s, color 0.12s;
       }
       .r-act:hover { border-color: #00d5ff; color: #00d5ff; }
-      .r-act .cnt { margin-left: 5px; color: #ff9800; }
+      .r-act[aria-expanded="true"] { border-color: #00d5ff; color: #00d5ff; }
 
       .c-manage { white-space: nowrap; width: 1%; }
       .r-manage { display: flex; align-items: center; gap: 12px; justify-content: flex-end; }
@@ -598,9 +615,7 @@
 
       .toast { bottom: 28px; }
     }
-    /* Com espaço, os atalhos do aluno ficam numa linha só */
     @media (min-width: 1280px) {
-      .r-actions { flex-wrap: nowrap; }
       .st-table td.c-name { width: 100%; }
     }
     /* Tela grande: Atenção vira uma coluna fixa à direita da tabela */
@@ -674,7 +689,10 @@
 
   <button class="fab" onclick="openCreateModal()">Novo Aluno</button>
 
-  <!-- Modal de lembretes (abre pelo card do aluno) -->
+  <!-- Ações do aluno: um menu só, reposicionado no botão Opções que o abriu -->
+  <div class="act-menu" id="actMenu" role="menu"></div>
+
+  <!-- Modal de lembretes (abre pelo menu Opções do aluno) -->
   <div class="modal" id="remindersModal">
     <div class="modal-content">
       <h3>Lembretes</h3>
@@ -682,17 +700,24 @@
       <div class="reminder-list" id="reminderList"></div>
 
       <div class="form-group">
+        <label>Quem recebe</label>
+        <div class="reminder-to">
+          <button type="button" id="reminderToMe" onclick="setReminderTo(false)">Só eu</button>
+          <button type="button" id="reminderToStudent" onclick="setReminderTo(true)">O aluno</button>
+        </div>
+      </div>
+      <div class="form-group">
         <label>Data</label>
         <input type="date" id="newReminderDate">
       </div>
       <div class="form-group">
-        <label>O que lembrar (opcional)</label>
+        <label id="newReminderLabel">O que lembrar (opcional)</label>
         <input type="text" id="newReminderMessage" placeholder="Renovar dieta" maxlength="140">
       </div>
       <div class="reminder-suggestions" id="reminderSuggestions"></div>
 
       <button class="submit-btn" id="addReminderBtn" onclick="addReminder()">Adicionar lembrete</button>
-      <div class="reminder-hint">O aviso aparece no painel 5 dias antes da data, até o dia do lembrete. Para parar o aviso, remova o lembrete.</div>
+      <div class="reminder-hint" id="reminderHint"></div>
       <button class="modal-close" onclick="closeReminders()">Fechar</button>
     </div>
   </div>
@@ -971,14 +996,20 @@ async function loadTodaySessions() {
   }
 }
 
+// Sem a migration 43 não existem as colunas do aluno: lê só as antigas.
+async function selectReminders(filtro) {
+  const base = 'id, student_id, alert_date, message';
+  const res = await filtro(_sb.from('trainer_reminders').select(base + ', to_student, student_seen_at'));
+  if (!res.error) return res;
+  return filtro(_sb.from('trainer_reminders').select(base));
+}
+
 // === Carregar lembretes de anotações ===
 async function loadNoteAlerts() {
   const studentIds = students.map(s => s.id);
   if (studentIds.length === 0) { noteAlertMap = {}; return; }
 
-  const { data, error } = await _sb.from('trainer_reminders')
-    .select('id, student_id, alert_date, message')
-    .in('student_id', studentIds);
+  const { data, error } = await selectReminders(q => q.in('student_id', studentIds));
 
   noteAlertMap = {};
   if (!error && data) {
@@ -999,7 +1030,25 @@ async function loadNoteAlerts() {
 let reminderTarget = null;   // { kind: 'student'|'invite', id, name }
 let reminders = [];          // lembretes do alvo aberto
 
+let reminderToStudent = false; // o novo lembrete vai para o app do aluno?
+
 const REMINDER_SUGGESTIONS = ['Renovar dieta', 'Renovar protocolo', 'Atendimento presencial', 'Dia de anamnese'];
+const STUDENT_REMINDER_SUGGESTIONS = ['Envie suas fotos atualizadas', 'Dia do nosso retorno', 'Dia de anamnese'];
+
+function setReminderTo(aluno) {
+  reminderToStudent = aluno;
+  const pendente = !!reminderTarget && reminderTarget.kind === 'invite';
+  document.getElementById('reminderToMe').classList.toggle('on', !aluno);
+  document.getElementById('reminderToStudent').classList.toggle('on', aluno);
+  document.getElementById('newReminderLabel').textContent = aluno ? 'Mensagem para o aluno' : 'O que lembrar (opcional)';
+  document.getElementById('newReminderMessage').placeholder = aluno ? 'Envie suas fotos atualizadas' : 'Renovar dieta';
+  document.getElementById('addReminderBtn').textContent = aluno ? 'Enviar para o aluno' : 'Adicionar lembrete';
+  document.getElementById('reminderHint').textContent = !aluno
+    ? 'O aviso aparece no painel 5 dias antes da data, até o dia do lembrete. Para parar o aviso, remova o lembrete.'
+    : (pendente ? 'Aparece no app quando o aluno fizer o primeiro acesso, até a data escolhida.'
+      : 'Aparece no app do aluno agora e fica até a data escolhida. Se ele ativou as notificações, recebe uma ao enviar e outra no dia.');
+  renderReminderSuggestions();
+}
 
 function reminderCount(studentId) {
   return (noteAlertMap[studentId] || []).length;
@@ -1014,7 +1063,7 @@ function openReminders(kind, id) {
   document.getElementById('newReminderDate').value = '';
   document.getElementById('newReminderMessage').value = '';
   document.getElementById('reminderList').innerHTML = '<div class="reminder-empty">Carregando...</div>';
-  renderReminderSuggestions();
+  setReminderTo(false);
   document.getElementById('remindersModal').classList.add('show');
   loadReminders();
 }
@@ -1026,7 +1075,7 @@ function closeReminders() {
 
 function renderReminderSuggestions() {
   const box = document.getElementById('reminderSuggestions');
-  box.innerHTML = REMINDER_SUGGESTIONS.map(t =>
+  box.innerHTML = (reminderToStudent ? STUDENT_REMINDER_SUGGESTIONS : REMINDER_SUGGESTIONS).map(t =>
     `<button type="button" class="suggestion-chip" data-text="${esc(t)}">${esc(t)}</button>`).join('');
   box.querySelectorAll('.suggestion-chip').forEach(btn => {
     btn.addEventListener('click', () => { document.getElementById('newReminderMessage').value = btn.dataset.text; });
@@ -1048,11 +1097,14 @@ function renderReminders() {
     const dia = new Date(r.alert_date + 'T23:59:59');
     const cls = dia < hoje ? 'overdue' : dia <= em5 ? 'due' : '';
     const msg = r.message ? `<span class="reminder-item-msg">${esc(r.message)}</span>` : '';
+    const para = r.to_student
+      ? `<span class="reminder-item-to">${r.student_seen_at ? 'Para o aluno · visto' : 'Para o aluno · ainda não viu'}</span>` : '';
     return `
       <div class="reminder-item ${cls}">
         <div class="reminder-item-info">
           <span class="reminder-item-date">${new Date(r.alert_date + 'T00:00:00').toLocaleDateString('pt-BR')}</span>
           ${msg}
+          ${para}
         </div>
         <button class="reminder-item-remove" data-id="${r.id}">Remover</button>
       </div>`;
@@ -1065,14 +1117,11 @@ function renderReminders() {
 
 async function loadReminders() {
   if (!reminderTarget) return;
-  let query = _sb.from('trainer_reminders')
-    .select('id, alert_date, message')
-    .order('alert_date', { ascending: true });
-  query = reminderTarget.kind === 'student'
-    ? query.eq('student_id', reminderTarget.id)
-    : query.eq('invite_id', reminderTarget.id);
-
-  const { data, error } = await query;
+  const alvo = reminderTarget;
+  const { data, error } = await selectReminders(q => q
+    .eq(alvo.kind === 'student' ? 'student_id' : 'invite_id', alvo.id)
+    .order('alert_date', { ascending: true }));
+  if (reminderTarget !== alvo) return; // fechou ou abriu outro aluno
   if (error) {
     console.error('Erro ao carregar lembretes:', error);
     document.getElementById('reminderList').innerHTML = '<div class="reminder-empty">Erro ao carregar.</div>';
@@ -1088,7 +1137,8 @@ async function loadReminders() {
 function syncReminderMap() {
   if (!reminderTarget || reminderTarget.kind !== 'student') return;
   noteAlertMap[reminderTarget.id] = reminders.map(r =>
-    ({ id: r.id, student_id: reminderTarget.id, alert_date: r.alert_date, message: r.message }));
+    ({ id: r.id, student_id: reminderTarget.id, alert_date: r.alert_date, message: r.message,
+       to_student: r.to_student, student_seen_at: r.student_seen_at }));
   refreshPanel();
 }
 
@@ -1097,17 +1147,23 @@ async function addReminder() {
   const alertDate = document.getElementById('newReminderDate').value || null;
   const message = document.getElementById('newReminderMessage').value.trim() || null;
   if (!alertDate) { showToast('Escolha uma data para o lembrete', true); return; }
+  const paraAluno = reminderToStudent;
+  if (paraAluno && !message) { showToast('Escreva a mensagem para o aluno', true); return; }
+  // Com data passada o aluno nunca veria o recado.
+  if (paraAluno && alertDate < toLocalISO(new Date())) { showToast('Escolha hoje ou uma data futura', true); return; }
 
   const btn = document.getElementById('addReminderBtn');
   btn.disabled = true;
   const insertData = { coach_id: myId, alert_date: alertDate, message };
-  if (reminderTarget.kind === 'student') insertData.student_id = reminderTarget.id;
+  if (paraAluno) insertData.to_student = true;
+  const temConta = reminderTarget.kind === 'student';
+  if (temConta) insertData.student_id = reminderTarget.id;
   else insertData.invite_id = reminderTarget.id;
 
   try {
     const { data, error } = await _sb.from('trainer_reminders')
       .insert(insertData)
-      .select('id, alert_date, message')
+      .select(paraAluno ? 'id, alert_date, message, to_student, student_seen_at' : 'id, alert_date, message')
       .single();
     if (error) throw error;
     reminders.push(data);
@@ -1116,7 +1172,13 @@ async function addReminder() {
     syncReminderMap();
     document.getElementById('newReminderDate').value = '';
     document.getElementById('newReminderMessage').value = '';
-    showToast('Lembrete adicionado');
+    showToast(paraAluno ? 'Lembrete enviado para o app do aluno' : 'Lembrete adicionado');
+    // A notificação é um extra: sem ela o recado já está no app do aluno.
+    if (paraAluno && temConta) {
+      _sb.functions.invoke('send-push', { body: { reminder: data.id } })
+        .then(r => { if (r.error) console.log('Notificação não enviada:', r.error); })
+        .catch(err => console.log('Notificação não enviada:', err));
+    }
   } catch (e) {
     console.error('Erro ao salvar lembrete:', e);
     showToast('Erro ao salvar lembrete', true);
@@ -1360,6 +1422,81 @@ function renderSelfCard() {
     </div>`;
 }
 
+// === Menu de ações do aluno (botão Opções) ===
+// Um menu só para a página, posicionado no botão tocado: dentro do card ou da
+// tabela ele seria cortado, e cada redesenho da lista o recriaria.
+let actMenuBtn = null;
+
+function actBtn(cls, kind, id) {
+  return `<button class="${cls}" aria-haspopup="menu" aria-expanded="false" onclick="toggleActMenu(this,'${kind}','${id}')">Opções</button>`;
+}
+
+function actItems(kind, id) {
+  const ir = (url) => () => { location.href = url; };
+  if (kind === 'invite') return [
+    ['Treinos', ir('treinos.html?invite=' + id)],
+    ['Anamnese', ir('anamnese.html?invite=' + id)],
+    ['Anotações', ir('anotacoes.html?invite=' + id)],
+    ['Lembretes', () => openReminders('invite', id)]
+  ];
+  const n = reminderCount(id);
+  return [
+    ['Acompanhar treino', ir('index.html?aluno=' + id)],
+    ['Treinos', ir('treinos.html?aluno=' + id)],
+    ['Resultados', ir('treinador.html?aluno=' + id)],
+    ['Anamnese', ir('anamnese.html?aluno=' + id)],
+    ['Anotações', ir('anotacoes.html?aluno=' + id)],
+    ['Lembretes' + (n ? ` (${n})` : ''), () => openReminders('student', id)],
+    ['Renovar', () => openEditModal(id)]
+  ];
+}
+
+function toggleActMenu(btn, kind, id) {
+  const mesmo = actMenuBtn === btn;
+  closeActMenu();
+  if (mesmo) return;
+  const menu = document.getElementById('actMenu');
+  menu.innerHTML = '';
+  actItems(kind, id).forEach(([label, fn]) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.setAttribute('role', 'menuitem');
+    b.textContent = label;
+    b.onclick = () => { closeActMenu(); fn(); };
+    menu.appendChild(b);
+  });
+  actMenuBtn = btn;
+  btn.setAttribute('aria-expanded', 'true');
+  menu.classList.add('show');
+
+  // Abre para baixo; sem espaço, para cima; e nunca maior que o lado escolhido.
+  const r = btn.getBoundingClientRect(), folga = 8;
+  const largura = Math.max(r.width, 200);
+  menu.style.maxHeight = '';
+  menu.style.width = largura + 'px';
+  menu.style.left = Math.max(folga, Math.min(r.left, document.documentElement.clientWidth - largura - folga)) + 'px';
+  const abaixo = window.innerHeight - r.bottom - folga * 2, acima = r.top - folga * 2;
+  const sobe = menu.offsetHeight > abaixo && acima > abaixo;
+  menu.style.maxHeight = Math.max(sobe ? acima : abaixo, 120) + 'px';
+  menu.style.top = (sobe ? r.top - 6 - menu.offsetHeight : r.bottom + 6) + 'px';
+  menu.scrollTop = 0;
+  menu.querySelector('button').focus({ preventScroll: true });
+}
+
+function closeActMenu() {
+  if (!actMenuBtn) return;
+  document.getElementById('actMenu').classList.remove('show');
+  actMenuBtn.setAttribute('aria-expanded', 'false');
+  actMenuBtn = null;
+}
+
+document.addEventListener('click', (e) => {
+  if (actMenuBtn && !e.target.closest('#actMenu') && !actMenuBtn.contains(e.target)) closeActMenu();
+});
+// Fixo na tela: se a página rolar, ele ficaria solto longe do botão.
+window.addEventListener('scroll', closeActMenu, { passive: true });
+window.addEventListener('resize', closeActMenu);
+
 // === Renderizar lista ===
 function renderStudents() {
   const container = document.getElementById('studentsList');
@@ -1385,6 +1522,7 @@ function renderStudents() {
     return;
   }
 
+  closeActMenu(); // a lista vai ser redesenhada e o botão dele some
   if (isDesk()) { container.innerHTML = renderStudentsTable(lista, convites); return; }
 
   // Cards de convites pendentes
@@ -1400,12 +1538,7 @@ function renderStudents() {
             ${esc(inv.email)} · convidado em ${createdDate}
           </div>
           <div class="student-meta" style="color:#00d5ff; margin-top:4px; font-size: var(--fs-2xs);">Aguardando primeiro acesso do aluno</div>
-          <div class="actions">
-            <button class="action-btn" onclick="location.href='treinos.html?invite=${inv.id}'">Treinos</button>
-            <button class="action-btn" onclick="location.href='anamnese.html?invite=${inv.id}'">Anamnese</button>
-            <button class="action-btn" onclick="location.href='anotacoes.html?invite=${inv.id}'">Anotações</button>
-            <button class="action-btn" onclick="openReminders('invite','${inv.id}')">Lembretes</button>
-          </div>
+          ${actBtn('action-btn act-open', 'invite', inv.id)}
         </div>
       </div>
     `;
@@ -1435,15 +1568,7 @@ function renderStudents() {
             até ${expiresText}
           </div>
           ${getSessionHtml(s.id)}
-          <div class="actions">
-            <button class="action-btn" onclick="openEditModal('${s.id}')">Renovar</button>
-            <button class="action-btn" onclick="location.href='treinador.html?aluno=${s.id}'">Resultados</button>
-            <button class="action-btn" onclick="location.href='treinos.html?aluno=${s.id}'">Treinos</button>
-            <button class="action-btn" onclick="location.href='index.html?aluno=${s.id}'">Acompanhar treino</button>
-            <button class="action-btn" onclick="location.href='anamnese.html?aluno=${s.id}'">Anamnese</button>
-            <button class="action-btn" onclick="location.href='anotacoes.html?aluno=${s.id}'">Anotações</button>
-            <button class="action-btn" onclick="openReminders('student','${s.id}')">Lembretes${reminderCount(s.id) ? ' (' + reminderCount(s.id) + ')' : ''}</button>
-          </div>
+          ${actBtn('action-btn act-open', 'student', s.id)}
         </div>
       </div>
     `;
@@ -1554,6 +1679,8 @@ function renderAlerts() {
       const exp = new Date(n.alert_date + 'T23:59:59');
       if (exp > in5days) return;
       const rank = rankOf(exp), dl = daysLeftOf(exp);
+      // O do aluno sai do app dele depois da data: aqui também não vira pendência.
+      if (n.to_student && rank === 0) return;
       const label = rank === 0 ? 'Lembrete' : dl === 0 ? 'Lembrete hoje' : `Lembrete em ${dl} dia${dl !== 1 ? 's' : ''}`;
       const msg = n.message ? ` — ${esc(n.message)}` : '';
       push(s, { rank, when: n.alert_date, text: `${label} · ${dfmt(n.alert_date)}${msg}`,
@@ -1922,7 +2049,7 @@ function renderStudentsTable(lista, convites) {
   const th = (label, key) => key
     ? `<th><button class="${studentSort === key ? 'on' : ''}" onclick="deskSort('${key}')" title="Ordenar">${label}</button></th>`
     : `<th>${label}</th>`;
-  const head = `<thead><tr>${th('Aluno', 'nome')}${th('Treino · sequência', 'seq')}${th('Acesso até', 'vence')}${th('Abrir')}<th></th></tr></thead>`;
+  const head = `<thead><tr>${th('Aluno', 'nome')}${th('Treino · sequência', 'seq')}${th('Acesso até', 'vence')}<th></th><th></th></tr></thead>`;
 
   const quoteName = (n) => esc(n).replace(/'/g, "\\'");
 
@@ -1934,12 +2061,7 @@ function renderStudentsTable(lista, convites) {
       </td>
       <td><span class="muted">Aguardando primeiro acesso</span></td>
       <td><span class="muted" style="white-space:nowrap;">Convidado em ${ddmm(inv.created_at.slice(0, 10))}</span></td>
-      <td><div class="r-actions">
-        <a class="r-act" href="treinos.html?invite=${inv.id}">Treinos</a>
-        <a class="r-act" href="anamnese.html?invite=${inv.id}">Anamnese</a>
-        <a class="r-act" href="anotacoes.html?invite=${inv.id}">Anotações</a>
-        <button class="r-act" onclick="openReminders('invite','${inv.id}')">Lembretes</button>
-      </div></td>
+      <td>${actBtn('r-act', 'invite', inv.id)}</td>
       <td class="c-manage"><div class="r-manage">
         <button class="r-del" onclick="cancelInvite('${inv.id}','${quoteName(inv.full_name)}')">Cancelar convite</button>
       </div></td>
@@ -1948,7 +2070,6 @@ function renderStudentsTable(lista, convites) {
   const rows = lista.map(s => {
     const status = getStatus(s);
     const isActive = s.status === 'active';
-    const nRem = reminderCount(s.id);
     return `
     <tr class="st-${stripeOf(s, status)}">
       <td class="c-name">
@@ -1961,14 +2082,7 @@ function renderStudentsTable(lista, convites) {
       </td>
       <td class="r-today">${deskTodayCell(s.id)}${deskSeqCell(s.id)}</td>
       <td>${deskAccessCell(s, status)}</td>
-      <td><div class="r-actions">
-        <a class="r-act" href="treinador.html?aluno=${s.id}">Resultados</a>
-        <a class="r-act" href="treinos.html?aluno=${s.id}">Treinos</a>
-        <a class="r-act" href="index.html?aluno=${s.id}">Acompanhar treino</a>
-        <a class="r-act" href="anamnese.html?aluno=${s.id}">Anamnese</a>
-        <a class="r-act" href="anotacoes.html?aluno=${s.id}">Anotações</a>
-        <button class="r-act" onclick="openReminders('student','${s.id}')">Lembretes${nRem ? `<span class="cnt">${nRem}</span>` : ''}</button>
-      </div></td>
+      <td>${actBtn('r-act', 'student', s.id)}</td>
       <td class="c-manage"><div class="r-manage">
         <button class="r-edit" onclick="openEditModal('${s.id}')">Editar</button>
         <label class="toggle" title="${isActive ? 'Desativar aluno' : 'Reativar aluno'}">
@@ -1988,6 +2102,7 @@ document.addEventListener('keydown', (e) => {
   const tag = (e.target && e.target.tagName) || '';
   const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
   if (e.key === 'Escape') {
+    if (actMenuBtn) { const b = actMenuBtn; closeActMenu(); b.focus(); return; }
     const open = document.querySelector('.modal.show');
     if (open) {
       if (open.id === 'remindersModal') closeReminders();

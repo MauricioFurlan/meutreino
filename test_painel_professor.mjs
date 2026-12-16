@@ -38,7 +38,7 @@ const ctx = {
   document: doc, console, setTimeout, clearTimeout, Date, Math, JSON, Set, Map, Intl,
   guard: () => {}, confirm: () => false, alert: () => {}, location: { href: '' },
   _sb: { from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({}) }) }) }) },
-  window: {}, localStorage: { getItem: () => null, setItem(){} }
+  window: { addEventListener(){} }, localStorage: { getItem: () => null, setItem(){} }
 };
 ctx.globalThis = ctx;
 vm.createContext(ctx);
@@ -80,7 +80,10 @@ ok('convite pendente aparece sem filtro', lista().includes('Eduardo Lima'));
 ok('e-mail do aluno saiu do card', !lista().includes('a@x.com'));
 ok('nenhum emoji nos botões de ação', !/class="action-btn"[^>]*>[^<]*[\u{1F300}-\u{1FAFF}]/u.test(lista()));
 ok('faixa de status vencendo/vencido/suspenso', lista().includes('st-expiring') && lista().includes('st-expired') && lista().includes('st-suspended'));
-ok('botão de lembretes com contagem', lista().includes('Lembretes (1)'));
+ok('cada aluno e convite tem só o botão Opções', (lista().match(/>Opções</g) || []).length === 5 && !lista().includes('>Anamnese<'));
+const itens = (k, id) => dentro(`actItems('${k}','${id}').map(i => i[0])`).join();
+ok('menu do aluno com contagem de lembretes', itens('student', 'b2') === 'Acompanhar treino,Treinos,Resultados,Anamnese,Anotações,Lembretes (1),Renovar');
+ok('menu do convite', itens('invite', 'i1') === 'Treinos,Anamnese,Anotações,Lembretes');
 ok('resumo conta ativos, treinos e atenção', els.summaryBar.innerHTML.includes('alunos ativos') && els.summaryBar.innerHTML.includes('treinos hoje') && els.summaryBar.innerHTML.includes('pedem atenção'));
 ok('alertas marcam quem precisa de atenção', dentro('attentionIds').has('a1') && dentro('attentionIds').has('b2') && !dentro('attentionIds').has('d4'));
 ok('categorias guardam os ids', dentro('catIds').note.has('b2') && dentro('catIds').plan.has('a1'));

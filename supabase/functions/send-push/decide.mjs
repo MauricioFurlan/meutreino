@@ -252,6 +252,24 @@ export function buildMessage(kind, s, opts = {}) {
 }
 
 // O aluno ainda pode receber? (acesso vencido ou suspenso: não)
+// Lembrete que o professor mandou para o aluno (trainer_reminders.to_student).
+// No dia marcado sai a partir das 8h; o dia fica gravado, então é uma vez só.
+export const COACH_REMINDER_MIN = 8 * 60;
+export const COACH_REMINDER_END_MIN = 21 * 60;
+
+export function coachReminderTime(now) {
+  const m = now.getHours() * 60 + now.getMinutes();
+  return m >= COACH_REMINDER_MIN && m < COACH_REMINDER_END_MIN;
+}
+
+export function coachReminderMessage(r, todayStr) {
+  const [, m, d] = r.alert_date.split('-');
+  return {
+    title: r.alert_date === todayStr ? 'Lembrete do seu professor para hoje' : `Lembrete do seu professor para ${d}/${m}`,
+    body: r.message || 'Abra o app para ver.',
+  };
+}
+
 export function canReceive(profile, todayStr) {
   if (!profile || profile.role !== 'student' || profile.status !== 'active') return false;
   return !profile.access_expires_at || profile.access_expires_at >= todayStr;

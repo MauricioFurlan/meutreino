@@ -108,6 +108,17 @@
     }
     .coach-view .summary-divider, .coach-view #ratingForm,
     .coach-view .not-coach { display: none !important; }
+    /* Lembretes que o professor mandou: no topo até o aluno dar ok. */
+    .reminder-card {
+      display: flex; align-items: center; gap: 12px; margin: 10px 12px; padding: 12px;
+      background: var(--bg-secondary); border: 1px solid var(--accent); border-radius: 10px;
+    }
+    .reminder-card-text { flex: 1; min-width: 0; font-size: var(--fs-base); color: var(--text); overflow-wrap: anywhere; }
+    .reminder-card-text span { display: block; font-size: var(--fs-2xs); color: var(--text-muted); margin-bottom: 3px; }
+    .reminder-card button {
+      background: none; border: 1px solid var(--accent); color: var(--accent); border-radius: 8px;
+      min-height: 40px; padding: 6px 12px; font-size: var(--fs-sm); font-weight: 600; cursor: pointer; flex-shrink: 0;
+    }
     .drawer-item.self-only { display: none; }
     .self-view .drawer-item.self-only { display: flex; }
     .tabs {
@@ -1269,6 +1280,12 @@
         </span>
         <span class="di-dot"></span>
       </button>
+      <button class="drawer-item" id="drawerRemindersItem" style="display:none;" onclick="closeDrawer(); openRemindersModal()">
+        <span class="di-text">
+          <span class="di-label">Lembretes</span>
+          <span class="di-desc" id="drawerRemindersDesc"></span>
+        </span>
+      </button>
       <button class="drawer-item" onclick="drawerGo('anamnese')">
         <span class="di-text">
           <span class="di-label">Resultado da anamnese</span>
@@ -1298,6 +1315,8 @@
       </button>
     </div>
   </nav>
+
+  <div id="reminderBanner"></div>
 
   <!-- Container sticky: tabs + timer acompanham o scroll -->
   <div class="sticky-top" id="stickyTop">
@@ -1433,7 +1452,7 @@
   <div class="notes-modal" id="notesModal" onclick="handleNotesModalClick(event)">
     <div class="notes-modal-sheet">
       <div class="notes-modal-header">
-        <h3>Orientações</h3>
+        <h3 id="notesModalTitle">Orientações</h3>
         <button class="notes-modal-close" onclick="closeNotesModal()">✕</button>
       </div>
       <div class="notes-modal-body" id="notesModalBody">
@@ -4910,6 +4929,7 @@ function renderNoteHtml(raw) {
 
 function openNotesModal() {
   const modal = document.getElementById('notesModal');
+  document.getElementById('notesModalTitle').textContent = 'Orientações';
   document.getElementById('notesModalBody').innerHTML = renderNoteHtml(trainerNoteContent);
   modal.classList.add('show');
   document.body.style.overflow = 'hidden';
@@ -4920,6 +4940,73 @@ function closeNotesModal() {
   document.getElementById('notesModal').classList.remove('show');
   document.body.style.overflow = '';
 }
+
+// === Lembretes do professor para o aluno (sql/43) ===
+// Valem até a data escolhida. O cartão do topo some com "Ok, entendi" e volta
+// no dia do lembrete; a lista completa fica no menu.
+let studentReminders = [];
+
+function reminderDateLabel(iso, hoje) {
+  if (iso === hoje) return 'hoje';
+  const [, m, d] = iso.split('-');
+  return d + '/' + m;
+}
+
+// Falta o aluno dar ok? No dia do lembrete, um ok de dias antes não conta.
+function reminderPending(r, hoje) {
+  if (!r.student_seen_at) return true;
+  return r.alert_date === hoje && toLocalISO(new Date(r.student_seen_at)) < hoje;
+}
+
+async function loadStudentReminders() {
+  if (viewerMode === 'self' || !studentId) return;
+  // Sem a migration 43 a consulta dá erro e nada aparece.
+  const { data, error } = await _sb.from('trainer_reminders')
+    .select('id, alert_date, message, student_seen_at')
+    .eq('student_id', studentId).eq('to_student', true)
+    .gte('alert_date', getTodayDate())
+    .order('alert_date', { ascending: true });
+  if (error) return;
+  studentReminders = data || [];
+  renderStudentReminders();
+}
+
+function renderStudentReminders() {
+  const hoje = getTodayDate();
+  const n = studentReminders.length;
+  document.getElementById('drawerRemindersItem').style.display = n ? '' : 'none';
+  document.getElementById('drawerRemindersDesc').textContent = n === 1 ? '1 lembrete' : n + ' lembretes';
+  // Quem dá o ok é o aluno: o professor acompanhando só vê a lista no menu.
+  const abertos = viewerMode === 'student' ? studentReminders.filter(r => reminderPending(r, hoje)) : [];
+  document.getElementById('reminderBanner').innerHTML = abertos.map(r =>
+    `<div class="reminder-card"><div class="reminder-card-text"><span>Lembrete do seu professor · ${reminderDateLabel(r.alert_date, hoje)}</span>${esc(r.message)}</div>`
+    + `<button type="button" onclick="ackReminder('${r.id}')">Ok, entendi</button></div>`).join('');
+}
+
+async function ackReminder(id) {
+  const r = studentReminders.find(x => x.id === id);
+  if (!r) return;
+  const antes = r.student_seen_at;
+  r.student_seen_at = new Date().toISOString();
+  renderStudentReminders();
+  let falhou = false;
+  try { falhou = !!(await _sb.rpc('mark_reminder_seen', { p_id: id })).error; } catch (e) { falhou = true; }
+  if (falhou) { r.student_seen_at = antes; renderStudentReminders(); showToast('Não salvou, tente de novo'); }
+}
+
+function openRemindersModal() {
+  const hoje = getTodayDate();
+  document.getElementById('notesModalTitle').textContent = 'Lembretes';
+  document.getElementById('notesModalBody').innerHTML = '<div class="note-render">' + studentReminders.map(r =>
+    `<div class="note-section"><div class="note-section-title">${reminderDateLabel(r.alert_date, hoje)}</div><div class="note-line">${esc(r.message)}</div></div>`).join('') + '</div>';
+  document.getElementById('notesModal').classList.add('show');
+  document.body.style.overflow = 'hidden';
+}
+
+// O toque na notificação só traz o app de volta: busca o recado novo.
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') loadStudentReminders();
+});
 
 function handleNotesModalClick(e) {
   // Fecha se clicou no backdrop (fora do sheet)
@@ -5009,6 +5096,7 @@ guard(['student', 'trainer'], {
     // Orientações e anamnese existem mesmo sem treino cadastrado, então o menu
     // é carregado antes de decidir o que mostrar no corpo da tela.
     loadTrainerNote();
+    loadStudentReminders();
 
     // Carrega plano ativo (com fallback resiliente)
     let plan = null;

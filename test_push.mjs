@@ -6,7 +6,7 @@ process.env.TZ = 'UTC';
 import fs from 'node:fs';
 import { build, OUT } from './gen_push_metrics.mjs';
 const M = (await import('./' + OUT)).default;
-const { analyze, brazilNow, buildMessage, canReceive, dueKinds } =
+const { analyze, brazilNow, buildMessage, canReceive, coachReminderMessage, coachReminderTime, dueKinds } =
   await import('./supabase/functions/send-push/decide.mjs');
 
 let pass = 0, fail = 0;
@@ -113,6 +113,14 @@ eq('cíclico: já não dá mais → sem cobrança', buildMessage('risk', s), nul
 const metaBatida = ['2026-11-16', '2026-11-17', '2026-11-18'].map((d, i) => log(d, 'ABC'[i], { plan_id: 'p2' }));
 s = analyze(M, br(2026, 11, 20, 7, 5), ciclico, metaBatida);
 eq('cíclico: meta da semana batida → sem lembrete', buildMessage('reminder', s), null);
+
+// ---------- lembrete do professor ----------
+eq('lembrete do professor: 7h59 ainda não', coachReminderTime(br(2026, 11, 16, 7, 59)), false);
+eq('lembrete do professor: 8h sai', coachReminderTime(br(2026, 11, 16, 8, 0)), true);
+eq('lembrete do professor: 21h não', coachReminderTime(br(2026, 11, 16, 21, 0)), false);
+eq('lembrete do professor: outro dia', coachReminderMessage({ alert_date: '2026-11-20', message: 'Dia do retorno' }, '2026-11-16'),
+  { title: 'Lembrete do seu professor para 20/11', body: 'Dia do retorno' });
+eq('lembrete do professor: hoje', coachReminderMessage({ alert_date: '2026-11-16', message: 'x' }, '2026-11-16').title, 'Lembrete do seu professor para hoje');
 
 // ---------- acesso ----------
 const aluno = { role: 'student', status: 'active', access_expires_at: '2026-11-30' };
