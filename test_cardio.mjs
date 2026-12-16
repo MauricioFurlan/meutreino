@@ -292,6 +292,10 @@ const renderApi = new vm.Script(
   grabFrom(src['index.html'], 'restLabel') + '\n' +
   grabFrom(src['index.html'], 'restSummary') + '\n' +
   grabFrom(src['index.html'], 'isCardioSet') + '\n' +
+  "let coachFirstName = 'Mauricio';\n" +
+  grabFrom(src['index.html'], 'coachNotesTitle') + '\n' +
+  grabFrom(src['index.html'], 'setTypeLabel') + '\n' +
+  grabFrom(src['index.html'], 'coachNotesHtml') + '\n' +
   grabFrom(src['index.html'], 'renderExerciseCard') + '\n' +
   '({ renderExerciseCard, restToSeconds })'
 ).runInNewContext(renderCtx);
@@ -305,6 +309,20 @@ eq('cardio: header MINUTOS',        /MINUTOS/.test(cardCardio), true);
 eq('cardio: sem KG/REPS',           /weight-input|reps-input/.test(cardCardio), false);
 eq('cardio: rótulo CARDIO',         /CARDIO/.test(cardCardio), true);
 eq('cardio: linha marcada',         /set-row cardio-row"/.test(cardCardio), true);
+
+eq('sem observação não há quadro do professor', /coach-notes/.test(cardCardio), false);
+const cardNotas = renderApi.renderExerciseCard('Segunda', 2, {
+  name: 'Supino', note: 'Escápulas <presas>', sets: [
+    { type: 'aquec', reps: '12', note: 'Leve' },
+    { type: 'hard', reps: '8-12', note: 'Segure embaixo' },
+    { type: 'hard', reps: '8-12', note: 'Segure embaixo' }
+  ]
+});
+eq('orientações com o primeiro nome do professor', cardNotas.includes('Orientações de Mauricio'), true);
+eq('um quadro só por exercício, fechado', (cardNotas.match(/class="coach-notes"/g) || []).length, 1);
+eq('observação geral, escapada', cardNotas.includes('<p>Escápulas &lt;presas&gt;</p>'), true);
+eq('observação com o nome da série', cardNotas.includes('<p><span>AQUEC 1</span>Leve</p>'), true);
+eq('séries com o mesmo texto dividem a linha', cardNotas.includes('<p><span>HARD 2, HARD 3</span>Segure embaixo</p>'), true);
 
 const cardForca = renderApi.renderExerciseCard('Segunda', 1, {
   name: 'Supino reto', sets: [

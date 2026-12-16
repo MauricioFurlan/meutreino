@@ -660,12 +660,6 @@
     .toast.error { background: var(--error); color: var(--text-bright); }
     .toast.show { display: block; animation: fadeOut 2s forwards; }
     @keyframes fadeOut { 0%,70% { opacity: 1; } 100% { opacity: 0; } }
-    .note-icon {
-      display: none; background: var(--error); color: var(--text-bright); width: 18px; height: 18px;
-      border-radius: 50%; font-size: var(--fs-2xs); font-weight: 700; border: none;
-      cursor: pointer; margin-left: 4px; flex-shrink: 0; vertical-align: middle;
-    }
-    .note-icon.visible { display: inline-flex; align-items: center; justify-content: center; }
     .exercise-header { display: flex; align-items: center; }
     .exercise-name { flex: 1; }
     /* Bola de 22px com um triangulo nao lia como botao: virou pill com
@@ -679,12 +673,32 @@
     }
     .video-btn.visible { display: inline-flex; }
     .video-btn:active { background: rgba(var(--accent-rgb), 0.3); }
-    .note-bubble {
-      display: none; background: var(--bg-secondary); border: 1px solid var(--accent); border-radius: 8px;
-      padding: 10px; margin-bottom: 10px; font-size: var(--fs-base); color: var(--text);
+    /* Orientações do professor: um quadro por exercício, com a observação geral e
+       as das séries. Fechado mostra só o título; o toque abre e fecha. */
+    .coach-notes {
+      margin: 6px 0 12px; background: var(--bg-input);
+      border: 1px solid var(--border); border-radius: 10px;
     }
-    .note-bubble.show { display: block; }
-    .note-bubble-label { font-size: var(--fs-2xs); color: var(--accent); margin-bottom: 4px; font-weight: 600; }
+    .coach-notes-head {
+      width: 100%; min-height: 44px; padding: 8px 14px 8px 12px; cursor: pointer;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      background: none; border: none; text-align: left; color: var(--accent);
+      font-family: inherit; font-size: var(--fs-xs); font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.5px;
+    }
+    .coach-notes-head::after {
+      content: ''; width: 8px; height: 8px; flex-shrink: 0; border: solid currentColor; border-width: 0 2px 2px 0;
+      transform: translateY(-2px) rotate(45deg); transition: transform 0.15s;
+    }
+    .coach-notes.open .coach-notes-head::after { transform: translateY(2px) rotate(225deg); }
+    .coach-notes-body { display: none; padding: 0 12px 12px; }
+    .coach-notes.open .coach-notes-body { display: block; }
+    .coach-notes-body p {
+      margin: 0; font-size: var(--fs-base); line-height: 1.5; color: var(--text);
+      white-space: pre-line; overflow-wrap: anywhere;
+    }
+    .coach-notes-body p + p { margin-top: 8px; }
+    .coach-notes-body p span { display: block; font-size: var(--fs-2xs); font-weight: 700; color: var(--text-muted); }
     .history-modal {
       display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0;
       background: rgba(0,0,0,0.9); z-index: 1000; align-items: center;
@@ -1081,9 +1095,9 @@
       display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
     }
     .exercise-card.focus-mode .video-btn { margin-left: 0; font-size: 0.9rem; padding: 10px 14px; }
-    .exercise-card.focus-mode .exercise-header > .note-icon { width: 30px; height: 30px; font-size: 0.9rem; margin-left: 0; }
     .exercise-card.focus-mode > .rest-line { flex: 0 0 auto; margin: 8px 0 0; }
-    .exercise-card.focus-mode > .note-bubble { flex: 0 0 auto; }
+    .exercise-card.focus-mode > .coach-notes { flex: 0 0 auto; margin: 12px 0 0; }
+    .exercise-card.focus-mode .coach-notes.open .coach-notes-body { max-height: 30vh; overflow-y: auto; }
     .exercise-card.focus-mode > .card-links { display: none; }
     .exercise-card.focus-mode > .last-line { flex: 0 0 auto; margin: 10px 0 0; }
     .exercise-card.focus-mode > .no-sets { margin-top: 20px; text-align: center; font-size: 1rem; }
@@ -1095,7 +1109,6 @@
       display: flex; flex-direction: column; gap: 10px;
       flex: 0 1 auto; min-height: 0; overflow-y: auto; margin-top: 16px;
     }
-    .exercise-card.focus-mode .set-list > .note-bubble { flex: 0 0 auto; margin: 0; }
 
     /* Linha da série: [rótulo / descanso] [KG] [REPS] [concluir] */
     .exercise-card.focus-mode .set-list > .set-row:not(.set-header) {
@@ -1123,11 +1136,7 @@
     .exercise-card.focus-mode .set-row:not(.set-header):has(.rest-cell:empty) .set-label {
       grid-row: 1 / 3; align-self: center;
     }
-    /* O "!" cabe ao lado do rótulo: quebrando a linha, empurrava o botão do
-       descanso para fora da série */
     .exercise-card.focus-mode .set-row:not(.set-header) .set-label { white-space: nowrap; }
-    .exercise-card.focus-mode .set-row .set-label .note-icon { width: 20px; height: 20px; margin-left: 0; }
-    .exercise-card.focus-mode .set-row .set-label:has(.note-icon.visible) { font-size: 0.75rem; }
     .exercise-card.focus-mode .set-row .rest-cell { grid-area: rest; align-self: start; }
     .exercise-card.focus-mode .rest-timer-btn { font-size: 0.85rem; padding: 6px 2px; }
     .exercise-card.focus-mode .set-row input {
@@ -1201,6 +1210,7 @@
     .exercise-card.skipped .set-list,
     .exercise-card.focus-mode.skipped .set-list,
     .exercise-card.skipped .last-line,
+    .exercise-card.skipped .coach-notes,
     .exercise-card.skipped .rest-line { display: none; }
     .exercise-card.focus-mode.skipped .skip-msg { margin-top: 20px; }
     .skip-reason { display: block; font-size: var(--fs-sm); color: var(--text-muted2); margin-top: 2px; overflow-wrap: anywhere; }
@@ -3398,17 +3408,57 @@ document.addEventListener('visibilitychange', () => {
 
 restoreRestTimer();
 
-// === Notas toggle ===
-// A observação fecha sozinha; tocar no "!" antes disso também fecha.
-const NOTE_OPEN_MS = 4000;
-const noteTimers = {};
-function toggleNote(id) {
-  const bubble = document.getElementById(id);
-  if (!bubble) return;
-  clearTimeout(noteTimers[id]);
-  if (bubble.classList.toggle('show')) {
-    noteTimers[id] = setTimeout(() => bubble.classList.remove('show'), NOTE_OPEN_MS);
-  }
+// === Orientações do professor no exercício ===
+let coachFirstName = ''; // '' até carregar, ou se não houver
+
+function coachNotesTitle() {
+  if (viewerMode === 'self') return 'Suas orientações';
+  return coachFirstName ? 'Orientações de ' + coachFirstName : 'Orientações do professor';
+}
+
+// O nome chega depois do treino na tela: atualiza os quadros já desenhados.
+function setCoachName(nome) {
+  coachFirstName = String(nome || '').trim().split(/\s+/)[0] || '';
+  document.querySelectorAll('.coach-notes-title').forEach(el => { el.textContent = coachNotesTitle(); });
+}
+
+async function loadCoachName(loggedProfile) {
+  if (viewerMode === 'coach') { setCoachName(loggedProfile.full_name); return; }
+  if (viewerMode !== 'student') return;
+  try {
+    const { data } = await _sb.rpc('my_coach_name');
+    if (data) setCoachName(data);
+  } catch (e) { console.log('Nome do professor indisponível:', e); }
+}
+
+function setTypeLabel(type) {
+  return type === 'aquec' ? 'AQUEC' : type === 'feeder' ? 'FEEDER' : type === 'hard' ? 'HARD'
+    : isCardioSet(type) ? 'CARDIO' : (type || 'SET').toUpperCase();
+}
+
+// Observação geral primeiro, depois as das séries. Séries com o mesmo texto
+// dividem uma linha só ("HARD 2, HARD 3"). Sem observação, não há quadro.
+function coachNotesHtml(ex) {
+  const linhas = [];
+  const geral = String(ex.note || '').trim();
+  if (geral) linhas.push('<p>' + esc(geral) + '</p>');
+  const porTexto = new Map();
+  const sets = ex.sets || [];
+  sets.forEach((set, i) => {
+    const texto = String(set.note || '').trim();
+    if (!texto) return;
+    const rotulo = setTypeLabel(set.type) + (isCardioSet(set.type) && sets.length === 1 ? '' : ' ' + (i + 1));
+    porTexto.set(texto, [...(porTexto.get(texto) || []), rotulo]);
+  });
+  porTexto.forEach((rotulos, texto) => linhas.push('<p><span>' + esc(rotulos.join(', ')) + '</span>' + esc(texto) + '</p>'));
+  if (!linhas.length) return '';
+  return '<div class="coach-notes">'
+    + '<button type="button" class="coach-notes-head" aria-expanded="false" onclick="toggleCoachNotes(this)"><span class="coach-notes-title">' + esc(coachNotesTitle()) + '</span></button>'
+    + '<div class="coach-notes-body">' + linhas.join('') + '</div></div>';
+}
+
+function toggleCoachNotes(btn) {
+  btn.setAttribute('aria-expanded', String(btn.closest('.coach-notes').classList.toggle('open')));
 }
 
 // === Render ===
@@ -3648,7 +3698,6 @@ function renderExerciseCard(day, exIdx, ex) {
   const exName = esc(ex.name);
   const videoUrl = ex.video_url || '';
   const nameLower = String(ex.name || '').toLowerCase().trim();
-  const exNote = ex.note || '';
   const sets = ex.sets || [];
   // A pilula resume so os descansos que NAO viram botao na linha (texto
   // livre como 'ate recuperar'). Repetir os que ja aparecem em cada serie
@@ -3679,10 +3728,7 @@ function renderExerciseCard(day, exIdx, ex) {
   html += `<div class="exercise-header">`;
   html += `<div class="exercise-name">${exName}</div>`;
   html += `<button class="video-btn visible" onclick="openVideo('${esc(videoUrl).replace(/'/g,"\\'")}','${exName.replace(/'/g,"\\'")}','${esc(nameLower).replace(/'/g,"\\'")}')">▶ Vídeo</button>`;
-  html += `<button class="note-icon ${exNote ? 'visible' : ''}" onclick="toggleNote('nb-${day}-${exIdx}')">!</button>`;
   html += `</div>`;
-  // Nota do exercício
-  html += `<div class="note-bubble" id="nb-${day}-${exIdx}"><div class="note-bubble-label">📋 Observação do treinador:</div><span>${esc(exNote)}</span></div>`;
   // Descanso prescrito (só aparece se foi prescrito), em linha própria
   if (descanso.text) {
     // Plural pelo que a pill REALMENTE lista: com o filtro acima ela pode
@@ -3699,6 +3745,7 @@ function renderExerciseCard(day, exIdx, ex) {
     + `<button type="button" class="skip-btn" onclick="skipExercise(this)">Pular hoje</button>`
     + `<button type="button" class="focus-open-btn" onclick="enterCardFocus(this.closest('.exercise-card'))">Modo foco</button>`
     + `</div>`;
+  html += coachNotesHtml(ex);
   // Aparece no lugar das séries quando o aluno pula o exercício
   html += `<div class="skip-msg"><span>${viewerMode === 'coach' ? 'Exercício pulado hoje' : 'Você pulou este exercício hoje'}<span class="skip-reason"></span></span>`
     + `<button type="button" onclick="undoSkip(this)">Desfazer</button></div>`;
@@ -3725,14 +3772,13 @@ function renderExerciseCard(day, exIdx, ex) {
   // Sets
   sets.forEach((set, setIdx) => {
     const cardio = isCardioSet(set.type);
-    const typeLabel = set.type === 'aquec' ? 'AQUEC' : set.type === 'feeder' ? 'FEEDER' : set.type === 'hard' ? 'HARD' : cardio ? 'CARDIO' : (set.type || 'SET').toUpperCase();
+    const typeLabel = setTypeLabel(set.type);
     const typeClass = (set.type === 'aquec' || set.type === 'feeder' || set.type === 'hard' || cardio) ? 'type-' + (cardio ? 'cardio' : set.type) : '';
-    const setNote = set.note || '';
     const repsText = set.reps || '';
     const notes = repsText.includes('+') ? repsText.split('+')[1].trim() : '';
     const checkHtml = `<button type="button" class="check-icon" onclick="confirmSet(this)" aria-label="Marcar série como feita"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg></button>`;
     html += `<div class="set-row${cardio ? ' cardio-row' : ''}${restClass}" data-set-type="${esc(set.type)}" data-notes="${esc(notes)}">`;
-    html += `<span class="set-label ${typeClass}">${typeLabel}${cardio && sets.length === 1 ? '' : ' ' + (setIdx+1)} <button class="note-icon ${setNote ? 'visible' : ''}" onclick="toggleNote('nb-${day}-${exIdx}-${setIdx}')">!</button></span>`;
+    html += `<span class="set-label ${typeClass}">${typeLabel}${cardio && sets.length === 1 ? '' : ' ' + (setIdx+1)}</span>`;
     if (cardio) {
       // Um campo só: minutos feitos. O placeholder mostra o que foi prescrito (ex: 40min).
       html += `<input type="number" class="minutes-input" enterkeyhint="next" placeholder="${esc(repsText || 'minutos')}" data-prescribed="${esc(repsText)}" inputmode="numeric">`;
@@ -3759,8 +3805,6 @@ function renderExerciseCard(day, exIdx, ex) {
     }
     html += checkHtml;
     html += `</div>`;
-    // Nota do set
-    html += `<div class="note-bubble" id="nb-${day}-${exIdx}-${setIdx}"><div class="note-bubble-label">📋 Observação do treinador:</div><span>${esc(setNote)}</span></div>`;
   });
   html += `</div>`; // .set-list
   html += `</div>`;
@@ -5135,6 +5179,7 @@ guard(['student', 'trainer'], {
     const profile = await resolveWorkoutOwner(loggedProfile);
     if (!profile) { location.replace('professor.html'); return; }
     studentId = profile.id;
+    loadCoachName(loggedProfile);
     // Sincroniza tema do perfil (Supabase tem prioridade sobre localStorage)
     if (profile.app_theme) {
       // console.log('aaa', profile.app_theme)
