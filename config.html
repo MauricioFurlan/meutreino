@@ -156,11 +156,6 @@
     .pref-switch.disabled { opacity: 0.35; pointer-events: none; }
     .pref-group { display: flex; flex-direction: column; gap: 10px; }
     .pref-group.hidden { display: none; }
-    .pref-time {
-      margin-top: 8px; background: var(--bg-input); color: var(--text);
-      border: 1px solid var(--border); border-radius: 8px;
-      font-size: var(--fs-base); padding: 6px 10px;
-    }
     .pref-btn {
       background: none; border: 1px solid var(--border); color: var(--text);
       border-radius: 12px; padding: 12px 14px; font-size: var(--fs-base);
@@ -338,26 +333,11 @@
     <div class="pref-row">
       <div class="pref-text">
         <div class="pref-name">Receber lembretes</div>
-        <div class="pref-desc" id="pushDesc">Lembretes do seu professor neste celular, mesmo com o app fechado. Depois de ativar, você escolhe se quer também os avisos diários do treino.</div>
+        <div class="pref-desc" id="pushDesc">Lembretes do seu professor neste celular, mesmo com o app fechado.</div>
       </div>
       <div class="pref-switch disabled" id="pushMaster" onclick="togglePush()"></div>
     </div>
     <div class="pref-group hidden" id="pushOptions">
-      <div class="pref-row">
-        <div class="pref-text">
-          <div class="pref-name">Lembrete do treino</div>
-          <div class="pref-desc">Nos dias de treino, com o treino do dia e a sua sequência. Não chega se você já treinou.</div>
-          <select class="pref-time" id="pushTime" onchange="savePushPref('reminder_time', this.value)" aria-label="Horário do lembrete"></select>
-        </div>
-        <div class="pref-switch" id="pushReminder" onclick="togglePushPref('reminder_on')"></div>
-      </div>
-      <div class="pref-row">
-        <div class="pref-text">
-          <div class="pref-name">Sequência em risco</div>
-          <div class="pref-desc">Às 20h, se você ainda não treinou e a sequência acabaria hoje.</div>
-        </div>
-        <div class="pref-switch" id="pushRisk" onclick="togglePushPref('risk_on')"></div>
-      </div>
       <button class="pref-btn" id="pushTestBtn" onclick="sendTestPush()">Enviar notificação de teste</button>
     </div>
   </div>
@@ -429,12 +409,11 @@ function togglePref(name) {
 }
 
 // === Notificações push ===
-// A inscrição é por APARELHO (push_subscriptions); o que receber e o horário
-// são por ALUNO (notification_prefs), para valer em qualquer celular dele.
+// Lembretes que o professor manda. A inscrição é por APARELHO
+// (push_subscriptions).
 // Quem envia é a Edge Function send-push (sql/36 e sql/37).
 const VAPID_PUBLIC_KEY = 'BLi-saFv0ew5j4-KYqS1fF4h6BuPTz_bNvrGWQtabAm2ps5bQRG216kwdFam7qDRNfs8XN_FaSb7EWJ9X2e-RDY';
 let pushSub = null;
-let pushPrefs = null;
 
 function pushSupported() {
   return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
@@ -444,14 +423,6 @@ function vapidKeyBytes(b64) {
   const pad = '='.repeat((4 - b64.length % 4) % 4);
   const raw = atob((b64 + pad).replace(/-/g, '+').replace(/_/g, '/'));
   return Uint8Array.from(raw, c => c.charCodeAt(0));
-}
-
-function fillTimeOptions() {
-  const sel = document.getElementById('pushTime');
-  for (let m = 5 * 60; m <= 22 * 60; m += 30) {
-    const v = String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
-    sel.add(new Option(v, v));
-  }
 }
 
 function renderPush() {
@@ -473,15 +444,10 @@ function renderPush() {
   if (Notification.permission === 'denied') {
     desc.textContent = 'As notificações estão bloqueadas para este app. Libere nas configurações do celular.';
   } else {
-    desc.textContent = 'Lembretes do seu professor neste celular, mesmo com o app fechado. Depois de ativar, você escolhe se quer também os avisos diários do treino.';
+    desc.textContent = 'Lembretes do seu professor neste celular, mesmo com o app fechado.';
   }
   master.classList.toggle('on', !!pushSub);
-  opts.classList.toggle('hidden', !pushSub || !pushPrefs);
-  if (pushPrefs) {
-    document.getElementById('pushReminder').classList.toggle('on', pushPrefs.reminder_on);
-    document.getElementById('pushRisk').classList.toggle('on', pushPrefs.risk_on);
-    document.getElementById('pushTime').value = String(pushPrefs.reminder_time || '07:00').slice(0, 5);
-  }
+  opts.classList.toggle('hidden', !pushSub);
 }
 
 // Grava o endereço deste aparelho. Se o endereço já pertence a outra conta
@@ -502,16 +468,7 @@ async function saveSubscription(reg, sub) {
   return sub;
 }
 
-async function loadPushPrefs() {
-  // Cria a linha com os padrões na primeira vez (lembrete 07:00, alerta ligado).
-  await _sb.from('notification_prefs').upsert({ student_id: studentId }, { onConflict: 'student_id', ignoreDuplicates: true });
-  const { data } = await _sb.from('notification_prefs')
-    .select('reminder_on, reminder_time, risk_on').eq('student_id', studentId).maybeSingle();
-  pushPrefs = data || null;
-}
-
 async function initPush() {
-  fillTimeOptions();
   if (!pushSupported() || !studentId) { renderPush(); return; }
   try {
     const reg = await navigator.serviceWorker.ready;
@@ -519,7 +476,6 @@ async function initPush() {
     // Permissão retirada pelo sistema: a inscrição antiga não serve mais.
     if (sub && Notification.permission === 'granted') {
       pushSub = await saveSubscription(reg, sub);
-      await loadPushPrefs();
     }
   } catch (e) { console.warn('[push] init', e); }
   renderPush();
@@ -541,7 +497,6 @@ async function togglePush() {
       if (perm !== 'granted') { showToast('Permissão negada'); return; }
       const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: vapidKeyBytes(VAPID_PUBLIC_KEY) });
       pushSub = await saveSubscription(reg, sub);
-      await loadPushPrefs();
       showToast('Lembretes ligados');
     }
   } catch (e) {
@@ -550,19 +505,6 @@ async function togglePush() {
   } finally {
     renderPush();
   }
-}
-
-async function savePushPref(field, value) {
-  if (!pushPrefs) return;
-  pushPrefs[field] = value;
-  renderPush();
-  const { error } = await _sb.from('notification_prefs')
-    .update({ [field]: value, updated_at: new Date().toISOString() }).eq('student_id', studentId);
-  showToast(error ? 'Não salvou, tente de novo' : 'Salvo');
-}
-
-function togglePushPref(field) {
-  if (pushPrefs) savePushPref(field, !pushPrefs[field]);
 }
 
 async function sendTestPush() {
