@@ -74,6 +74,32 @@
     .header-streak .flame-body { fill: #8a8a8a; stroke: #6b6b6b; }
     .header-streak.lit { color: #ff9800; }
     .header-streak.lit .flame-body { fill: #e53935; stroke: #ff9800; }
+    /* Sino: lembretes do professor. Só existe quando há algum não lido, e a bolinha
+       conta quantos. Com ele o cabeçalho cresce um pouco para as
+       datas do plano caberem embaixo. */
+    .bell-btn {
+      position: absolute; top: 12px; right: 14px; z-index: 2; width: 34px; height: 30px; padding: 0;
+      display: none; align-items: center; justify-content: center; cursor: pointer;
+      background: var(--bg-input); border: 1px solid var(--accent); border-radius: 10px; color: var(--accent);
+    }
+    .bell-btn::after { content: ''; position: absolute; inset: -8px; } /* alvo de toque maior */
+    .bell-btn:active { opacity: 0.7; }
+    .bell-btn svg { width: 18px; height: 18px; display: block; }
+    .bell-count {
+      position: absolute; top: -7px; right: -7px; min-width: 17px; height: 17px; padding: 0 4px;
+      border-radius: 9px; background: var(--error); color: #fff; box-sizing: border-box;
+      font-size: var(--fs-2xs); font-weight: 700; line-height: 17px; text-align: center;
+    }
+    .bell-count:empty { display: none; }
+    .reminder-read {
+      margin-top: 12px; min-height: 40px; padding: 6px 14px; cursor: pointer;
+      background: none; border: 1px solid var(--accent); border-radius: 8px;
+      color: var(--accent); font-size: var(--fs-sm); font-weight: 600;
+    }
+    .reminder-read:disabled { opacity: 0.5; }
+    .header.has-bell { min-height: 78px; }
+    .header.has-bell .bell-btn { display: flex; }
+    .header.has-bell .plan-title { padding: 0 44px; }
     /* O título é centralizado na mesma linha: com o selo visível ele ganha
        recuo dos dois lados (medido no JS) para continuar no centro sem
        passar por baixo do selo — nome comprido quebra linha. */
@@ -108,17 +134,6 @@
     }
     .coach-view .summary-divider, .coach-view #ratingForm,
     .coach-view .not-coach { display: none !important; }
-    /* Lembretes que o professor mandou: no topo até o aluno dar ok. */
-    .reminder-card {
-      display: flex; align-items: center; gap: 12px; margin: 10px 12px; padding: 12px;
-      background: var(--bg-secondary); border: 1px solid var(--accent); border-radius: 10px;
-    }
-    .reminder-card-text { flex: 1; min-width: 0; font-size: var(--fs-base); color: var(--text); overflow-wrap: anywhere; }
-    .reminder-card-text span { display: block; font-size: var(--fs-2xs); color: var(--text-muted); margin-bottom: 3px; }
-    .reminder-card button {
-      background: none; border: 1px solid var(--accent); color: var(--accent); border-radius: 8px;
-      min-height: 40px; padding: 6px 12px; font-size: var(--fs-sm); font-weight: 600; cursor: pointer; flex-shrink: 0;
-    }
     .drawer-item.self-only { display: none; }
     .self-view .drawer-item.self-only { display: flex; }
     .tabs {
@@ -1245,6 +1260,10 @@
       <span></span><span></span><span></span>
       <span class="menu-badge"></span>
     </button>
+    <button class="bell-btn" id="bellBtn" onclick="openRemindersModal()" aria-label="Lembretes do professor">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+      <span class="bell-count" id="bellCount"></span>
+    </button>
     <h1 id="greeting" style="display:none;"></h1>
     <div class="subtitle" id="gymName" style="display:none;"></div>
     <div class="plan-title" id="planTitle"></div>
@@ -1280,12 +1299,6 @@
         </span>
         <span class="di-dot"></span>
       </button>
-      <button class="drawer-item" id="drawerRemindersItem" style="display:none;" onclick="closeDrawer(); openRemindersModal()">
-        <span class="di-text">
-          <span class="di-label">Lembretes</span>
-          <span class="di-desc" id="drawerRemindersDesc"></span>
-        </span>
-      </button>
       <button class="drawer-item" onclick="drawerGo('anamnese')">
         <span class="di-text">
           <span class="di-label">Resultado da anamnese</span>
@@ -1315,8 +1328,6 @@
       </button>
     </div>
   </nav>
-
-  <div id="reminderBanner"></div>
 
   <!-- Container sticky: tabs + timer acompanham o scroll -->
   <div class="sticky-top" id="stickyTop">
@@ -4993,8 +5004,8 @@ function closeNotesModal() {
 }
 
 // === Lembretes do professor para o aluno (sql/43) ===
-// Valem até a data escolhida. O cartão do topo some com "Ok, entendi" e volta
-// no dia do lembrete; a lista completa fica no menu.
+// Ficam no sino do cabeçalho até a data escolhida ou até o aluno marcar como
+// lida. Sem nenhum, o sino some.
 let studentReminders = [];
 
 function reminderDateLabel(iso, hoje) {
@@ -5003,18 +5014,13 @@ function reminderDateLabel(iso, hoje) {
   return d + '/' + m;
 }
 
-// Falta o aluno dar ok? No dia do lembrete, um ok de dias antes não conta.
-function reminderPending(r, hoje) {
-  if (!r.student_seen_at) return true;
-  return r.alert_date === hoje && toLocalISO(new Date(r.student_seen_at)) < hoje;
-}
-
 async function loadStudentReminders() {
   if (viewerMode === 'self' || !studentId) return;
   // Sem a migration 43 a consulta dá erro e nada aparece.
   const { data, error } = await _sb.from('trainer_reminders')
-    .select('id, alert_date, message, student_seen_at')
+    .select('id, alert_date, message')
     .eq('student_id', studentId).eq('to_student', true)
+    .is('student_seen_at', null)
     .gte('alert_date', getTodayDate())
     .order('alert_date', { ascending: true });
   if (error) return;
@@ -5023,33 +5029,35 @@ async function loadStudentReminders() {
 }
 
 function renderStudentReminders() {
-  const hoje = getTodayDate();
   const n = studentReminders.length;
-  document.getElementById('drawerRemindersItem').style.display = n ? '' : 'none';
-  document.getElementById('drawerRemindersDesc').textContent = n === 1 ? '1 lembrete' : n + ' lembretes';
-  // Quem dá o ok é o aluno: o professor acompanhando só vê a lista no menu.
-  const abertos = viewerMode === 'student' ? studentReminders.filter(r => reminderPending(r, hoje)) : [];
-  document.getElementById('reminderBanner').innerHTML = abertos.map(r =>
-    `<div class="reminder-card"><div class="reminder-card-text"><span>Lembrete do seu professor · ${reminderDateLabel(r.alert_date, hoje)}</span>${esc(r.message)}</div>`
-    + `<button type="button" onclick="ackReminder('${r.id}')">Ok, entendi</button></div>`).join('');
+  document.querySelector('.header').classList.toggle('has-bell', n > 0);
+  document.getElementById('bellCount').textContent = n || '';
+  document.getElementById('bellBtn').setAttribute('aria-label',
+    'Lembretes do professor, ' + n + (n === 1 ? ' não lido' : ' não lidos'));
 }
 
-async function ackReminder(id) {
-  const r = studentReminders.find(x => x.id === id);
-  if (!r) return;
-  const antes = r.student_seen_at;
-  r.student_seen_at = new Date().toISOString();
-  renderStudentReminders();
+function renderRemindersList() {
+  const hoje = getTodayDate();
+  // Quem marca é o aluno: o professor acompanhando só lê.
+  const botao = (r) => viewerMode === 'student'
+    ? `<button type="button" class="reminder-read" onclick="markReminderRead('${r.id}', this)">Marcar como lida</button>` : '';
+  document.getElementById('notesModalBody').innerHTML = '<div class="note-render">' + studentReminders.map(r =>
+    `<div class="note-section"><div class="note-section-title">${reminderDateLabel(r.alert_date, hoje)}</div><div class="note-line">${esc(r.message)}</div>${botao(r)}</div>`).join('') + '</div>';
+}
+
+async function markReminderRead(id, btn) {
+  btn.disabled = true;
   let falhou = false;
   try { falhou = !!(await _sb.rpc('mark_reminder_seen', { p_id: id })).error; } catch (e) { falhou = true; }
-  if (falhou) { r.student_seen_at = antes; renderStudentReminders(); showToast('Não salvou, tente de novo'); }
+  if (falhou) { btn.disabled = false; showToast('Não salvou, tente de novo', true); return; }
+  studentReminders = studentReminders.filter(r => r.id !== id);
+  renderStudentReminders();
+  if (studentReminders.length) renderRemindersList(); else closeNotesModal();
 }
 
 function openRemindersModal() {
-  const hoje = getTodayDate();
-  document.getElementById('notesModalTitle').textContent = 'Lembretes';
-  document.getElementById('notesModalBody').innerHTML = '<div class="note-render">' + studentReminders.map(r =>
-    `<div class="note-section"><div class="note-section-title">${reminderDateLabel(r.alert_date, hoje)}</div><div class="note-line">${esc(r.message)}</div></div>`).join('') + '</div>';
+  document.getElementById('notesModalTitle').textContent = viewerMode === 'student' ? 'Lembretes do seu professor' : 'Lembretes do aluno';
+  renderRemindersList();
   document.getElementById('notesModal').classList.add('show');
   document.body.style.overflow = 'hidden';
 }

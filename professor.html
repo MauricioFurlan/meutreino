@@ -212,8 +212,8 @@
     /* Botões de ação: grade de 2 colunas, não flex-wrap. Em fileira livre a
        largura seguia o texto ("Renovar" curto, "📊 Resultados" comprido) e a
        última linha ficava com um botão solto pela metade. Na grade todos têm
-       a mesma largura e o mesmo alvo de toque. Só o card "Meu treino" usa:
-       as ações dos alunos ficam no menu Opções. */
+       a mesma largura e o mesmo alvo de toque. Usam: o card "Meu treino"
+       e as ações do aluno, com o card aberto. */
     .actions { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 10px; }
     /* min-height 44px é o alvo de toque mínimo do iOS; inline-flex centra o
        texto dentro dessa altura. */
@@ -226,22 +226,26 @@
     .action-btn:active { opacity: 0.6; }
     /* Treinar (o treino do próprio professor): linha inteira da grade. */
     .action-btn.train { grid-column: 1 / -1; border-color: #00d5ff; color: #00d5ff; font-weight: 600; }
-    /* Ações do aluno: um botão só no card; a lista abre por cima (#actMenu). */
-    .act-open { width: 100%; margin-top: 10px; }
-    .act-open[aria-expanded="true"] { border-color: #00d5ff; color: #00d5ff; }
-    .act-menu {
-      position: fixed; z-index: 950; display: none; flex-direction: column; overflow-y: auto;
-      background: #161b22; border: 1px solid #2a3442; border-radius: 12px; padding: 6px;
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6);
+    /* Ações do aluno: ficam recolhidas; a setinha abre a grade no próprio card
+       (no desktop, uma linha embaixo da do aluno). */
+    .act-toggle {
+      background: none; border: none; color: #9aa3ad; cursor: pointer; padding: 0;
+      width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center;
     }
-    .act-menu.show { display: flex; }
-    .act-menu button {
-      background: none; border: none; border-radius: 8px; color: #e0e0e0; text-align: left;
-      font-family: inherit; font-size: var(--fs-base); font-weight: 500;
-      min-height: 44px; padding: 10px 12px; cursor: pointer; flex-shrink: 0;
+    .act-toggle::before {
+      content: ''; width: 9px; height: 9px; border: solid currentColor; border-width: 0 2px 2px 0;
+      transform: translateY(-2px) rotate(45deg); transition: transform 0.15s;
     }
-    .act-menu button:hover, .act-menu button:focus-visible { background: #232a33; color: #00d5ff; outline: none; }
-    .act-menu button:active { opacity: 0.6; }
+    .act-toggle[aria-expanded="true"] { color: #00d5ff; }
+    .act-toggle[aria-expanded="true"]::before { transform: translateY(2px) rotate(225deg); }
+    .student-card .act-toggle { position: absolute; top: 2px; right: 54px; z-index: 2; }
+    .student-card.pending .act-toggle { right: 4px; }
+    .student-card .act-head { cursor: pointer; padding-right: 44px; }
+    .student-card.pending .act-head { padding-right: 0; }
+    /* Excluir só com o card aberto: fechado, ficaria encostado na setinha. */
+    .student-card:not(.open) .delete-x { display: none; }
+    /* Número ímpar de ações: a última fecha a fileira. */
+    .student-card.open .action-btn:last-child:nth-child(odd) { grid-column: 1 / -1; }
 
     /* O treino do próprio professor, acima da lista. Não é aluno: fica fora da
        contagem, da busca e dos filtros. */
@@ -579,7 +583,11 @@
         transition: border-color 0.12s, color 0.12s;
       }
       .r-act:hover { border-color: #00d5ff; color: #00d5ff; }
-      .r-act[aria-expanded="true"] { border-color: #00d5ff; color: #00d5ff; }
+      .st-table .act-toggle { width: 36px; height: 36px; border-radius: 8px; }
+      .st-table .act-toggle:hover { background: #1b2027; color: #00d5ff; }
+      .st-table tr.open td { border-bottom-color: transparent; }
+      .st-table tr.act-row td { padding-top: 0; }
+      .r-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 
       .c-manage { white-space: nowrap; width: 1%; }
       .r-manage { display: flex; align-items: center; gap: 12px; justify-content: flex-end; }
@@ -689,10 +697,7 @@
 
   <button class="fab" onclick="openCreateModal()">Novo Aluno</button>
 
-  <!-- Ações do aluno: um menu só, reposicionado no botão Opções que o abriu -->
-  <div class="act-menu" id="actMenu" role="menu"></div>
-
-  <!-- Modal de lembretes (abre pelo menu Opções do aluno) -->
+  <!-- Modal de lembretes (abre pelas ações do aluno) -->
   <div class="modal" id="remindersModal">
     <div class="modal-content">
       <h3>Lembretes</h3>
@@ -1046,7 +1051,7 @@ function setReminderTo(aluno) {
   document.getElementById('reminderHint').textContent = !aluno
     ? 'Só você vê. Aparece no seu painel 5 dias antes da data, até o dia do lembrete. Para parar o aviso, remova o lembrete.'
     : (pendente ? 'Aparece no app quando o aluno fizer o primeiro acesso, até a data escolhida.'
-      : 'Aparece no app do aluno agora e fica até a data escolhida. Se ele ativou as notificações, recebe uma ao enviar e outra no dia.');
+      : 'Aparece no sino do app do aluno até ele marcar como lida ou até a data escolhida. Se ele ativou as notificações, recebe uma ao enviar e outra no dia.');
   renderReminderSuggestions();
 }
 
@@ -1098,7 +1103,7 @@ function renderReminders() {
     const cls = dia < hoje ? 'overdue' : dia <= em5 ? 'due' : '';
     const msg = r.message ? `<span class="reminder-item-msg">${esc(r.message)}</span>` : '';
     const para = r.to_student
-      ? `<span class="reminder-item-to">${r.student_seen_at ? 'Lembrar o aluno · visto' : 'Lembrar o aluno · ainda não viu'}</span>`
+      ? `<span class="reminder-item-to">${r.student_seen_at ? 'Lembrar o aluno · lido' : 'Lembrar o aluno · não lido'}</span>`
       : '<span class="reminder-item-to">Lembrar o professor</span>';
     return `
       <div class="reminder-item ${cls}">
@@ -1423,13 +1428,47 @@ function renderSelfCard() {
     </div>`;
 }
 
-// === Menu de ações do aluno (botão Opções) ===
-// Um menu só para a página, posicionado no botão tocado: dentro do card ou da
-// tabela ele seria cortado, e cada redesenho da lista o recriaria.
-let actMenuBtn = null;
+// === Ações do aluno (setinha do card) ===
+// Um aluno aberto por vez. Guardado fora do HTML porque a lista é redesenhada
+// a cada atualização e ele precisa continuar aberto.
+let openAct = null; // 'student:ID' | 'invite:ID'
 
-function actBtn(cls, kind, id) {
-  return `<button class="${cls}" aria-haspopup="menu" aria-expanded="false" onclick="toggleActMenu(this,'${kind}','${id}')">Opções</button>`;
+const actIsOpen = (kind, id) => openAct === kind + ':' + id;
+
+function actToggle(kind, id) {
+  const aberto = actIsOpen(kind, id);
+  return `<button type="button" class="act-toggle" data-act="${kind}:${id}" aria-expanded="${aberto}" aria-label="${aberto ? 'Fechar opções' : 'Abrir opções'}" onclick="toggleAct('${kind}','${id}')"></button>`;
+}
+
+function actButtons(cls, kind, id) {
+  if (!actIsOpen(kind, id)) return '';
+  return actItems(kind, id).map(([label], i) =>
+    `<button type="button" class="${cls}" onclick="runAct('${kind}','${id}',${i})">${label}</button>`).join('');
+}
+
+function cardActions(kind, id) {
+  const botoes = actButtons('action-btn', kind, id);
+  return botoes && `<div class="actions">${botoes}</div>`;
+}
+
+function deskActions(kind, id, cls) {
+  const botoes = actButtons('r-act', kind, id);
+  return botoes && `<tr class="act-row ${cls}"><td class="c-name" colspan="5"><div class="r-actions">${botoes}</div></td></tr>`;
+}
+
+function runAct(kind, id, i) { actItems(kind, id)[i][1](); }
+
+function toggleAct(kind, id) {
+  openAct = actIsOpen(kind, id) ? null : kind + ':' + id;
+  renderStudents();
+  // A lista foi redesenhada: devolve o foco para a mesma setinha.
+  const b = document.querySelector(`.act-toggle[data-act="${kind}:${id}"]`);
+  if (b) b.focus({ preventScroll: true });
+}
+
+// Tocar no nome também abre; o lápis e os outros botões seguem com a função deles.
+function headTap(e, kind, id) {
+  if (!e.target.closest('button')) toggleAct(kind, id);
 }
 
 function actItems(kind, id) {
@@ -1451,52 +1490,6 @@ function actItems(kind, id) {
     ['Renovar', () => openEditModal(id)]
   ];
 }
-
-function toggleActMenu(btn, kind, id) {
-  const mesmo = actMenuBtn === btn;
-  closeActMenu();
-  if (mesmo) return;
-  const menu = document.getElementById('actMenu');
-  menu.innerHTML = '';
-  actItems(kind, id).forEach(([label, fn]) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.setAttribute('role', 'menuitem');
-    b.textContent = label;
-    b.onclick = () => { closeActMenu(); fn(); };
-    menu.appendChild(b);
-  });
-  actMenuBtn = btn;
-  btn.setAttribute('aria-expanded', 'true');
-  menu.classList.add('show');
-
-  // Abre para baixo; sem espaço, para cima; e nunca maior que o lado escolhido.
-  const r = btn.getBoundingClientRect(), folga = 8;
-  const largura = Math.max(r.width, 200);
-  menu.style.maxHeight = '';
-  menu.style.width = largura + 'px';
-  menu.style.left = Math.max(folga, Math.min(r.left, document.documentElement.clientWidth - largura - folga)) + 'px';
-  const abaixo = window.innerHeight - r.bottom - folga * 2, acima = r.top - folga * 2;
-  const sobe = menu.offsetHeight > abaixo && acima > abaixo;
-  menu.style.maxHeight = Math.max(sobe ? acima : abaixo, 120) + 'px';
-  menu.style.top = (sobe ? r.top - 6 - menu.offsetHeight : r.bottom + 6) + 'px';
-  menu.scrollTop = 0;
-  menu.querySelector('button').focus({ preventScroll: true });
-}
-
-function closeActMenu() {
-  if (!actMenuBtn) return;
-  document.getElementById('actMenu').classList.remove('show');
-  actMenuBtn.setAttribute('aria-expanded', 'false');
-  actMenuBtn = null;
-}
-
-document.addEventListener('click', (e) => {
-  if (actMenuBtn && !e.target.closest('#actMenu') && !actMenuBtn.contains(e.target)) closeActMenu();
-});
-// Fixo na tela: se a página rolar, ele ficaria solto longe do botão.
-window.addEventListener('scroll', closeActMenu, { passive: true });
-window.addEventListener('resize', closeActMenu);
 
 // === Renderizar lista ===
 function renderStudents() {
@@ -1523,23 +1516,25 @@ function renderStudents() {
     return;
   }
 
-  closeActMenu(); // a lista vai ser redesenhada e o botão dele some
   if (isDesk()) { container.innerHTML = renderStudentsTable(lista, convites); return; }
 
   // Cards de convites pendentes
   let pendingHtml = convites.map(inv => {
     const createdDate = new Date(inv.created_at).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
     return `
-      <div class="student-card pending">
+      <div class="student-card pending ${actIsOpen('invite', inv.id) ? 'open' : ''}">
+        ${actToggle('invite', inv.id)}
         <button class="delete-x" onclick="cancelInvite('${inv.id}','${esc(inv.full_name).replace(/'/g,"\\'")}')" title="Cancelar convite">×</button>
         <div class="student-info">
+          <div class="act-head" onclick="headTap(event,'invite','${inv.id}')">
           <div class="student-name"><span class="student-name-text">${esc(inv.full_name)}</span> <span class="pending-badge">Pendente</span></div>
           <div class="student-meta">
             ${inv.gym_name ? `<span class="gym">${esc(inv.gym_name)} · </span>` : ''}
             ${esc(inv.email)} · convidado em ${createdDate}
           </div>
           <div class="student-meta" style="color:#00d5ff; margin-top:4px; font-size: var(--fs-2xs);">Aguardando primeiro acesso do aluno</div>
-          ${actBtn('action-btn act-open', 'invite', inv.id)}
+          </div>
+          ${cardActions('invite', inv.id)}
         </div>
       </div>
     `;
@@ -1554,7 +1549,8 @@ function renderStudents() {
       : 'Sem prazo';
     const bday = getBirthdayInfo(s.birth_date);
     return `
-      <div class="student-card st-${stripeOf(s, status)} ${s.status === 'suspended' ? 'suspended' : ''}">
+      <div class="student-card st-${stripeOf(s, status)} ${s.status === 'suspended' ? 'suspended' : ''} ${actIsOpen('student', s.id) ? 'open' : ''}">
+        ${actToggle('student', s.id)}
         <div class="toggle-wrap">
           <label class="toggle" title="${isActive ? 'Desativar' : 'Reativar'}">
             <input type="checkbox" ${isActive ? 'checked' : ''} onchange="toggleStatus('${s.id}', this.checked ? 'active' : 'suspended')">
@@ -1563,13 +1559,15 @@ function renderStudents() {
         </div>
         <button class="delete-x" onclick="deleteStudent('${s.id}','${esc(s.full_name).replace(/'/g,"\\'")}')" title="Excluir">×</button>
         <div class="student-info">
+          <div class="act-head" onclick="headTap(event,'student','${s.id}')">
           <div class="student-name"><span class="student-name-text">${esc(s.full_name)}</span> <button class="edit-icon" onclick="openEditModal('${s.id}')">✏️</button>${getStreakHtml(s.id)}${bday.badge}</div>
           <div class="student-meta">
             ${s.gym_name ? `<span class="gym">${esc(s.gym_name)} · </span>` : ''}
             até ${expiresText}
           </div>
           ${getSessionHtml(s.id)}
-          ${actBtn('action-btn act-open', 'student', s.id)}
+          </div>
+          ${cardActions('student', s.id)}
         </div>
       </div>
     `;
@@ -2055,24 +2053,24 @@ function renderStudentsTable(lista, convites) {
   const quoteName = (n) => esc(n).replace(/'/g, "\\'");
 
   const pend = convites.map(inv => `
-    <tr class="pending">
+    <tr class="pending ${actIsOpen('invite', inv.id) ? 'open' : ''}">
       <td class="c-name">
         <div class="r-name"><span style="font-weight:600;font-size:var(--fs-md);">${esc(inv.full_name)}</span><span class="r-tag pend">Pendente</span></div>
         <div class="r-sub">${inv.gym_name ? esc(inv.gym_name) + ' · ' : ''}${esc(inv.email)}</div>
       </td>
       <td><span class="muted">Aguardando primeiro acesso</span></td>
       <td><span class="muted" style="white-space:nowrap;">Convidado em ${ddmm(inv.created_at.slice(0, 10))}</span></td>
-      <td>${actBtn('r-act', 'invite', inv.id)}</td>
+      <td>${actToggle('invite', inv.id)}</td>
       <td class="c-manage"><div class="r-manage">
         <button class="r-del" onclick="cancelInvite('${inv.id}','${quoteName(inv.full_name)}')">Cancelar convite</button>
       </div></td>
-    </tr>`).join('');
+    </tr>${deskActions('invite', inv.id, 'pending')}`).join('');
 
   const rows = lista.map(s => {
     const status = getStatus(s);
     const isActive = s.status === 'active';
     return `
-    <tr class="st-${stripeOf(s, status)}">
+    <tr class="st-${stripeOf(s, status)} ${actIsOpen('student', s.id) ? 'open' : ''}">
       <td class="c-name">
         <div class="r-name">
           <a href="treinador.html?aluno=${s.id}" title="Ver resultados">${esc(s.full_name)}</a>
@@ -2083,7 +2081,7 @@ function renderStudentsTable(lista, convites) {
       </td>
       <td class="r-today">${deskTodayCell(s.id)}${deskSeqCell(s.id)}</td>
       <td>${deskAccessCell(s, status)}</td>
-      <td>${actBtn('r-act', 'student', s.id)}</td>
+      <td>${actToggle('student', s.id)}</td>
       <td class="c-manage"><div class="r-manage">
         <button class="r-edit" onclick="openEditModal('${s.id}')">Editar</button>
         <label class="toggle" title="${isActive ? 'Desativar aluno' : 'Reativar aluno'}">
@@ -2091,7 +2089,7 @@ function renderStudentsTable(lista, convites) {
           <span class="toggle-slider"></span>
         </label>
       </div></td>
-    </tr>`;
+    </tr>${deskActions('student', s.id, 'st-' + stripeOf(s, status))}`;
   }).join('');
 
   return `<table class="st-table">${head}<tbody>${pend}${rows}</tbody></table>`;
@@ -2103,7 +2101,6 @@ document.addEventListener('keydown', (e) => {
   const tag = (e.target && e.target.tagName) || '';
   const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
   if (e.key === 'Escape') {
-    if (actMenuBtn) { const b = actMenuBtn; closeActMenu(); b.focus(); return; }
     const open = document.querySelector('.modal.show');
     if (open) {
       if (open.id === 'remindersModal') closeReminders();
