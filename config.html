@@ -338,7 +338,7 @@
     <div class="pref-row">
       <div class="pref-text">
         <div class="pref-name">Receber lembretes</div>
-        <div class="pref-desc" id="pushDesc">Avisos do treino e do seu professor neste celular, mesmo com o app fechado.</div>
+        <div class="pref-desc" id="pushDesc">Lembretes do seu professor neste celular, mesmo com o app fechado. Depois de ativar, você escolhe se quer também os avisos diários do treino.</div>
       </div>
       <div class="pref-switch disabled" id="pushMaster" onclick="togglePush()"></div>
     </div>
@@ -473,7 +473,7 @@ function renderPush() {
   if (Notification.permission === 'denied') {
     desc.textContent = 'As notificações estão bloqueadas para este app. Libere nas configurações do celular.';
   } else {
-    desc.textContent = 'Avisos do treino e do seu professor neste celular, mesmo com o app fechado.';
+    desc.textContent = 'Lembretes do seu professor neste celular, mesmo com o app fechado. Depois de ativar, você escolhe se quer também os avisos diários do treino.';
   }
   master.classList.toggle('on', !!pushSub);
   opts.classList.toggle('hidden', !pushSub || !pushPrefs);
