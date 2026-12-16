@@ -238,11 +238,12 @@
     }
     .act-toggle[aria-expanded="true"] { color: #00d5ff; }
     .act-toggle[aria-expanded="true"]::before { transform: translateY(2px) rotate(225deg); }
-    /* No rodapé do card, embaixo do liga/desliga. */
-    .student-card .act-toggle { position: absolute; bottom: 2px; right: 10px; height: 32px; z-index: 2; }
-    .student-card .act-head { cursor: pointer; }
+    /* Embaixo do liga/desliga, no rodapé do card fechado. Presa ao cabeçalho
+       (.act-head), e não ao card: ao abrir, ela fica no mesmo lugar. */
+    .student-card .act-head { cursor: pointer; position: relative; }
+    .student-card .act-toggle { position: absolute; bottom: -12px; right: -54px; height: 32px; z-index: 2; }
     /* Excluir só com o card aberto, e longe da setinha para não ter toque errado. */
-    .student-card .delete-x { bottom: 62px; right: 26px; }
+    .student-card .delete-x { bottom: 22px; right: 26px; }
     .student-card:not(.open) .delete-x { display: none; }
     /* Número ímpar de ações: a última fecha a fileira. */
     .student-card.open:not(.self-card) .action-btn:last-child:nth-child(odd) { grid-column: 1 / -1; }
@@ -601,7 +602,8 @@
 
       .desk-only { display: block; }
       .self-card { padding: 14px 18px; margin-bottom: 20px; }
-      .self-card .act-toggle { bottom: auto; top: 50%; margin-top: -18px; width: 36px; height: 36px; border-radius: 8px; }
+      .self-card .act-head { position: static; }
+      .self-card .act-toggle { bottom: auto; right: 10px; top: 50%; margin-top: -18px; width: 36px; height: 36px; border-radius: 8px; }
       .self-card .act-toggle:hover { background: #1b2027; color: #00d5ff; }
       .self-card .student-info { display: flex; align-items: center; gap: 12px 24px; flex-wrap: wrap; }
       .self-card .self-who { flex: 1; min-width: 200px; }
@@ -1417,9 +1419,9 @@ function renderSelfCard() {
   const id = selfProfile.id;
   box.innerHTML = `
     <div class="student-card self-card ${actIsOpen('self', id) ? 'open' : ''}">
-      ${actToggle('self', id)}
       <div class="student-info">
         <div class="self-who act-head" onclick="headTap(event,'self','${id}')">
+          ${actToggle('self', id)}
           <div class="student-name"><span class="student-name-text">Meu treino</span></div>
           <div class="student-meta">Você também tem que treinar!</div>
           ${getSessionHtml(id)}
@@ -1532,10 +1534,10 @@ function renderStudents() {
     const createdDate = new Date(inv.created_at).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
     return `
       <div class="student-card pending ${actIsOpen('invite', inv.id) ? 'open' : ''}">
-        ${actToggle('invite', inv.id)}
         <button class="delete-x" onclick="cancelInvite('${inv.id}','${esc(inv.full_name).replace(/'/g,"\\'")}')" title="Cancelar convite">×</button>
         <div class="student-info">
           <div class="act-head" onclick="headTap(event,'invite','${inv.id}')">
+          ${actToggle('invite', inv.id)}
           <div class="student-name"><span class="student-name-text">${esc(inv.full_name)}</span> <span class="pending-badge">Pendente</span></div>
           <div class="student-meta">
             ${inv.gym_name ? `<span class="gym">${esc(inv.gym_name)} · </span>` : ''}
@@ -1559,7 +1561,6 @@ function renderStudents() {
     const bday = getBirthdayInfo(s.birth_date);
     return `
       <div class="student-card st-${stripeOf(s, status)} ${s.status === 'suspended' ? 'suspended' : ''} ${actIsOpen('student', s.id) ? 'open' : ''}">
-        ${actToggle('student', s.id)}
         <div class="toggle-wrap">
           <label class="toggle" title="${isActive ? 'Desativar' : 'Reativar'}">
             <input type="checkbox" ${isActive ? 'checked' : ''} onchange="toggleStatus('${s.id}', this.checked ? 'active' : 'suspended')">
@@ -1569,6 +1570,7 @@ function renderStudents() {
         <button class="delete-x" onclick="deleteStudent('${s.id}','${esc(s.full_name).replace(/'/g,"\\'")}')" title="Excluir">×</button>
         <div class="student-info">
           <div class="act-head" onclick="headTap(event,'student','${s.id}')">
+          ${actToggle('student', s.id)}
           <div class="student-name"><span class="student-name-text">${esc(s.full_name)}</span> <button class="edit-icon" onclick="openEditModal('${s.id}')">✏️</button>${getStreakHtml(s.id)}${bday.badge}</div>
           <div class="student-meta">
             ${s.gym_name ? `<span class="gym">${esc(s.gym_name)} · </span>` : ''}
