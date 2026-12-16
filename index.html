@@ -3410,6 +3410,7 @@ restoreRestTimer();
 
 // === Orientações do professor no exercício ===
 let coachFirstName = ''; // '' até carregar, ou se não houver
+let coachFullName = '';  // assinatura na imagem de compartilhar
 
 function coachNotesTitle() {
   if (viewerMode === 'self') return 'Suas orientações';
@@ -3418,7 +3419,8 @@ function coachNotesTitle() {
 
 // O nome chega depois do treino na tela: atualiza os quadros já desenhados.
 function setCoachName(nome) {
-  coachFirstName = String(nome || '').trim().split(/\s+/)[0] || '';
+  coachFullName = String(nome || '').trim();
+  coachFirstName = coachFullName.split(/\s+/)[0] || '';
   document.querySelectorAll('.coach-notes-title').forEach(el => { el.textContent = coachNotesTitle(); });
 }
 
@@ -4390,6 +4392,7 @@ async function openShareModal(sessionId) {
       date: new Date(date + 'T12:00:00').toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' }),
       name: shareProfile.name,
       gym: shareProfile.gym,
+      coach: coachFullName,
       stats, exercises
     };
     await renderShareImage();

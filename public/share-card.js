@@ -72,7 +72,9 @@ function shareIsDark(cor) {
   return 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) < 110;
 }
 
-// d: { kicker, title, date, name, gym, stats: [{ v, l }], exercises }
+// d: { kicker, title, date, name, gym, coach, stats: [{ v, l }], exercises }
+// coach: nome do professor, em destaque no rodapé (divulga o trabalho dele);
+// vazio = rodapé só com aluno e academia.
 // estilo: 'simples' | 'foto' | 'transparente'; foto: ImageBitmap (só em 'foto')
 function drawShareCard(canvas, d, estilo, foto) {
   const css = getComputedStyle(document.documentElement);
@@ -100,7 +102,7 @@ function drawShareCard(canvas, d, estilo, foto) {
   const yLista = yStats + 166 + 66;
   const exH = (e) => 28 + Math.ceil(e.sets.length / COLS) * (CHIP_H + GAP) - GAP + 62;
   const yRodape = yLista + d.exercises.reduce((s, e) => s + exH(e), 0);
-  const altura = yRodape + 100;
+  const altura = yRodape + (d.coach ? 146 : 100);
 
   // No story a altura é fixa: treino longo encolhe por igual até 60%.
   const story = estilo === 'foto';
@@ -181,6 +183,17 @@ function drawShareCard(canvas, d, estilo, foto) {
   });
 
   linha(yRodape - 14);
+  if (d.coach) {
+    font(500, 28);
+    txt('Treino montado por', SHARE_PAD, yRodape + 40, c.muted);
+    font(800, 42);
+    txt(shareFit(ctx, d.coach, W * 0.6), SHARE_PAD, yRodape + 90, c.accent);
+    font(600, 28);
+    txt(shareFit(ctx, d.name || '', W * 0.36), dir, yRodape + 40, c.text, 'right');
+    font(500, 28);
+    txt(shareFit(ctx, d.gym || 'MeuTreino', W * 0.36), dir, yRodape + 88, c.muted, 'right');
+    return;
+  }
   font(600, 30);
   txt(shareFit(ctx, d.name || '', W * 0.55), SHARE_PAD, yRodape + 42, c.text);
   font(500, 30);
