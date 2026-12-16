@@ -700,10 +700,10 @@
       <div class="reminder-list" id="reminderList"></div>
 
       <div class="form-group">
-        <label>Quem recebe</label>
+        <label>Tipo de lembrete</label>
         <div class="reminder-to">
-          <button type="button" id="reminderToMe" onclick="setReminderTo(false)">Só eu</button>
-          <button type="button" id="reminderToStudent" onclick="setReminderTo(true)">O aluno</button>
+          <button type="button" id="reminderToMe" onclick="setReminderTo(false)">Lembrar o professor</button>
+          <button type="button" id="reminderToStudent" onclick="setReminderTo(true)">Lembrar o aluno</button>
         </div>
       </div>
       <div class="form-group">
@@ -1044,7 +1044,7 @@ function setReminderTo(aluno) {
   document.getElementById('newReminderMessage').placeholder = aluno ? 'Envie suas fotos atualizadas' : 'Renovar dieta';
   document.getElementById('addReminderBtn').textContent = aluno ? 'Enviar para o aluno' : 'Adicionar lembrete';
   document.getElementById('reminderHint').textContent = !aluno
-    ? 'O aviso aparece no painel 5 dias antes da data, até o dia do lembrete. Para parar o aviso, remova o lembrete.'
+    ? 'Só você vê. Aparece no seu painel 5 dias antes da data, até o dia do lembrete. Para parar o aviso, remova o lembrete.'
     : (pendente ? 'Aparece no app quando o aluno fizer o primeiro acesso, até a data escolhida.'
       : 'Aparece no app do aluno agora e fica até a data escolhida. Se ele ativou as notificações, recebe uma ao enviar e outra no dia.');
   renderReminderSuggestions();
@@ -1098,7 +1098,8 @@ function renderReminders() {
     const cls = dia < hoje ? 'overdue' : dia <= em5 ? 'due' : '';
     const msg = r.message ? `<span class="reminder-item-msg">${esc(r.message)}</span>` : '';
     const para = r.to_student
-      ? `<span class="reminder-item-to">${r.student_seen_at ? 'Para o aluno · visto' : 'Para o aluno · ainda não viu'}</span>` : '';
+      ? `<span class="reminder-item-to">${r.student_seen_at ? 'Lembrar o aluno · visto' : 'Lembrar o aluno · ainda não viu'}</span>`
+      : '<span class="reminder-item-to">Lembrar o professor</span>';
     return `
       <div class="reminder-item ${cls}">
         <div class="reminder-item-info">
