@@ -152,6 +152,12 @@
     .mail-icon.unread { color: #ff9800; }
     .mail-icon.read { color: #4caf50; }
     .alert-item .go { color: #ff9800; font-size: var(--fs-xs); white-space: nowrap; flex-shrink: 0; }
+    /* Só a setinha, do tamanho da que abre o card, apontando para o lado. */
+    .alert-item .go.arrow { align-self: center; display: inline-flex; padding: 0 6px; }
+    .alert-item .go.arrow::before {
+      content: ''; width: 9px; height: 9px; border: solid currentColor; border-width: 0 2px 2px 0;
+      transform: rotate(-45deg);
+    }
     .alerts-more {
       width: 100%; margin-top: 4px; padding: 8px; border: 1px dashed #2a3540; border-radius: 8px;
       background: none; color: #999; font-size: var(--fs-xs); font-weight: 600; cursor: pointer;
@@ -1716,7 +1722,7 @@ function renderAlerts() {
       const msg = n.message ? ` — ${esc(n.message)}` : '';
       const carta = n.to_student ? mailIcon(!!n.student_seen_at) : '';
       push(s, { rank, when: n.alert_date, text: `${carta}${label} · ${dfmt(n.alert_date)}${msg}`,
-        onclick: `openReminders('student','${s.id}')`, go: 'Ver lembretes →' });
+        onclick: `openReminders('student','${s.id}')`, arrow: 'Ver lembretes' });
       bump('note', rank, s.id);
     });
   });
@@ -1765,7 +1771,8 @@ function renderAlerts() {
     const items = [...g.items]
       .sort((a, b) => a.rank - b.rank || a.when.localeCompare(b.when))
       .map(it => {
-        const go = it.go ? `<span class="go">${it.go}</span>` : '';
+        const go = it.arrow ? `<span class="go arrow" role="img" aria-label="${it.arrow}"></span>`
+          : it.go ? `<span class="go">${it.go}</span>` : '';
         return it.onclick
           ? `<div class="alert-item link" onclick="${it.onclick}"><span>${it.text}</span>${go}</div>`
           : `<div class="alert-item">${it.text}</div>`;
