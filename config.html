@@ -154,14 +154,6 @@
 
     /* Notificações */
     .pref-switch.disabled { opacity: 0.35; pointer-events: none; }
-    .pref-group { display: flex; flex-direction: column; gap: 10px; }
-    .pref-group.hidden { display: none; }
-    .pref-btn {
-      background: none; border: 1px solid var(--border); color: var(--text);
-      border-radius: 12px; padding: 12px 14px; font-size: var(--fs-base);
-      font-weight: 600; cursor: pointer;
-    }
-    .pref-btn:active { border-color: var(--accent); opacity: 0.75; }
 
     .toast {
       position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
@@ -337,9 +329,6 @@
       </div>
       <div class="pref-switch disabled" id="pushMaster" onclick="togglePush()"></div>
     </div>
-    <div class="pref-group hidden" id="pushOptions">
-      <button class="pref-btn" id="pushTestBtn" onclick="sendTestPush()">Enviar notificação de teste</button>
-    </div>
   </div>
 
   <div class="toast" id="toast"></div>
@@ -428,7 +417,6 @@ function vapidKeyBytes(b64) {
 function renderPush() {
   const master = document.getElementById('pushMaster');
   const desc = document.getElementById('pushDesc');
-  const opts = document.getElementById('pushOptions');
 
   if (!pushSupported()) {
     const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
@@ -437,7 +425,6 @@ function renderPush() {
       ? 'No iPhone, os lembretes só funcionam com o app na Tela de Início: toque em Compartilhar e depois em Adicionar à Tela de Início.'
       : 'Este navegador não aceita notificações.';
     master.classList.add('disabled');
-    opts.classList.add('hidden');
     return;
   }
   master.classList.remove('disabled');
@@ -447,7 +434,6 @@ function renderPush() {
     desc.textContent = 'Lembretes do seu professor neste celular, mesmo com o app fechado.';
   }
   master.classList.toggle('on', !!pushSub);
-  opts.classList.toggle('hidden', !pushSub);
 }
 
 // Grava o endereço deste aparelho. Se o endereço já pertence a outra conta
@@ -504,19 +490,6 @@ async function togglePush() {
     showToast('Não deu para ativar agora');
   } finally {
     renderPush();
-  }
-}
-
-async function sendTestPush() {
-  const btn = document.getElementById('pushTestBtn');
-  btn.disabled = true;
-  try {
-    const { data, error } = await _sb.functions.invoke('send-push', { body: { test: true } });
-    showToast(error || !data || !data.sent ? 'O teste não foi enviado' : 'Enviado. Confira a bandeja do celular.');
-  } catch (e) {
-    showToast('O teste não foi enviado');
-  } finally {
-    btn.disabled = false;
   }
 }
 
