@@ -371,14 +371,20 @@
     }
     /* Medalha: a bolinha cheia diz como a série foi contra a MESMA série da
        sessão anterior (ouro subiu o volume, prata empatou, bronze caiu; sem
-       referência é ouro). São as únicas cores fixas da tela — medalha de prata
+       referência é "primeira"). São as únicas cores fixas da tela — medalha de prata
        muda de cor com o tema é uma medalha que não significa nada. O tom entra
        por --medal, que .done já usa no fundo, na borda e no halo, então nenhuma
        regra é duplicada; sem classe de medalha vale a cor do tema, como antes. */
     .check-icon { --medal: var(--save-done); }
-    .check-icon.medal-ouro { --medal: #dfa616; }
-    .check-icon.medal-prata { --medal: #9aa3af; }
-    .check-icon.medal-bronze { --medal: #a86a34; }
+    /* Progresso da série (sql: nada; regra em metrics.js setMedal): seta verde
+       para cima = superou, = cinza = igual, seta vermelha para baixo = caiu,
+       ✓ amarelo = primeira vez (sem comparação). Bolinha clara: fundo tingido,
+       borda e símbolo na cor. --medal-rgb existe porque color-mix não roda em
+       WebView antigo. */
+    .check-icon.medal-ouro     { --medal: #22c55e; --medal-rgb: 34, 197, 94; }
+    .check-icon.medal-prata    { --medal: #94a3b8; --medal-rgb: 148, 163, 184; }
+    .check-icon.medal-bronze   { --medal: #ef4444; --medal-rgb: 239, 68, 68; }
+    .check-icon.medal-primeira { --medal: #ebc000; --medal-rgb: 235, 192, 0; }
     /* Respiro entre a coluna do descanso e a bolinha, que estavam coladas. */
     .set-row.has-rest .check-icon { margin-left: 8px; }
     .check-icon svg { display: none; }
@@ -397,6 +403,25 @@
         0 2px 6px rgba(0, 0, 0, 0.3);
     }
     .check-icon.done svg { display: block; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.35)); }
+    .check-icon.done[class*="medal-"] {
+      background: rgba(var(--medal-rgb), 0.18);
+      box-shadow: 0 0 0 3px rgba(var(--medal-rgb), 0.1);
+    }
+    .check-icon.done[class*="medal-"] svg { filter: none; }
+    .check-icon.medal-primeira svg polyline { stroke: var(--medal); }
+    /* Seta ou igual: desenhados por máscara na cor da medalha, no lugar do ✓. */
+    .check-icon.done.medal-ouro svg,
+    .check-icon.done.medal-prata svg,
+    .check-icon.done.medal-bronze svg { display: none; }
+    .check-icon.done.medal-ouro::before,
+    .check-icon.done.medal-prata::before,
+    .check-icon.done.medal-bronze::before {
+      content: ''; width: 50%; height: 50%; background: var(--medal);
+      -webkit-mask: var(--medal-icon) center / contain no-repeat; mask: var(--medal-icon) center / contain no-repeat;
+    }
+    .check-icon.medal-ouro { --medal-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 19V5'/%3E%3Cpath d='M5 12l7-7 7 7'/%3E%3C/svg%3E"); }
+    .check-icon.medal-prata { --medal-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M5 9h14'/%3E%3Cpath d='M5 15h14'/%3E%3C/svg%3E"); }
+    .check-icon.medal-bronze { --medal-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 5v14'/%3E%3Cpath d='M19 12l-7 7-7-7'/%3E%3C/svg%3E"); }
     /* Confirmação do salvar: a bolinha estufa e o ✓ é desenhado por cima.
        Só entra no clique do Salvar (classe .just-saved) — ao abrir a tela as
        séries já feitas aparecem prontas, sem a lista inteira piscando.
@@ -599,7 +624,7 @@
     .summary-pr .was { display: block; font-size: var(--fs-2xs); color: var(--text-dim); font-weight: 400; }
     .summary-medals { display: flex; gap: 14px; flex-wrap: wrap; font-size: var(--fs-sm); color: var(--text); }
     .summary-medals span { display: inline-flex; align-items: center; gap: 6px; }
-    .summary-medals i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+    .summary-medals svg { width: 15px; height: 15px; display: block; flex-shrink: 0; }
     .summary-line { font-size: var(--fs-sm); color: var(--text); }
     .summary-line .d { color: var(--text-muted2); }
     .summary-line .d.up { color: var(--success-light); }
@@ -1659,9 +1684,17 @@ function dayRows(day) {
 
 // === Medalha da bolinha ===
 // A bolinha cheia ganha a cor da comparação com a MESMA série na sessão
-// anterior: ouro subiu o volume, prata empatou, bronze caiu. A regra está em
+// anterior: ouro subiu o volume (seta verde), prata empatou (=), bronze caiu
+// (seta vermelha); sem referência, ✓ amarelo. A regra está em
 // setMedal (metrics.js); aqui só ficam a referência guardada na linha e a cor.
-const MEDALHAS = ['medal-ouro', 'medal-prata', 'medal-bronze'];
+const MEDALHAS = ['medal-ouro', 'medal-prata', 'medal-bronze', 'medal-primeira'];
+// Mesmos símbolos da bolinha, para o resumo do fim do treino.
+const PROGRESSO_SVG = {
+  up: (c) => `<svg viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg>`,
+  eq: (c) => `<svg viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M5 9h14"/><path d="M5 15h14"/></svg>`,
+  check: (c) => `<svg viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>`,
+  down: (c) => `<svg viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M19 12l-7 7-7-7"/></svg>`,
+};
 const MEDAL_TITULO = {
   ouro: 'Volume acima da última vez',
   prata: 'Mesmo volume da última vez',
@@ -1759,7 +1792,8 @@ function applyMedal(row) {
   if (!check.classList.contains('done')) return; // série vazia não tem medalha
   const ref = rowRef(row);
   const medalha = setMedal(rowValues(row), ref);
-  check.classList.add('medal-' + medalha);
+  // Sem referência não há o que comparar: ✓ amarelo de primeira vez.
+  check.classList.add(ref ? 'medal-' + medalha : 'medal-primeira');
   // Sem referência a bolinha é ouro, mas dizer "acima da última vez" seria
   // mentira: não houve última vez.
   check.title = ref ? MEDAL_TITULO[medalha] : 'Primeiro registro desta série';
@@ -4336,9 +4370,10 @@ async function loadWorkoutSummary(sessionId) {
 
     if (r.hasPrev && r.sets > 0) {
       html += '<div class="summary-section"><div class="summary-section-title">Séries</div><div class="summary-medals">' +
-        `<span><i style="background:#dfa616"></i>${r.medals.ouro} ouro</span>` +
-        `<span><i style="background:#9aa3af"></i>${r.medals.prata} prata</span>` +
-        `<span><i style="background:#a86a34"></i>${r.medals.bronze} bronze</span>` +
+        `<span>${PROGRESSO_SVG.up('#22c55e')}${r.medals.ouro} superou</span>` +
+        `<span>${PROGRESSO_SVG.eq('#94a3b8')}${r.medals.prata} igual</span>` +
+        `<span>${PROGRESSO_SVG.down('#ef4444')}${r.medals.bronze} abaixo</span>` +
+        (r.medals.primeira ? `<span>${PROGRESSO_SVG.check('#ebc000')}${r.medals.primeira} primeira vez</span>` : '') +
         '</div></div>';
     }
 

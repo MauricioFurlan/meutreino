@@ -443,8 +443,12 @@ function workoutSummary(today, prev) {
   // Medalhas: a mesma comparação da bolinha (série N contra série N).
   const prevBySet = {};
   prev.forEach(r => { prevBySet[r.exercise_name + '|' + r.set_number] = r; });
-  const medals = { ouro: 0, prata: 0, bronze: 0 };
-  today.forEach(r => { medals[setMedal(r, prevBySet[r.exercise_name + '|' + r.set_number])]++; });
+  // Série sem par na sessão anterior é "primeira": não conta como superou.
+  const medals = { ouro: 0, prata: 0, bronze: 0, primeira: 0 };
+  today.forEach(r => {
+    const ant = prevBySet[r.exercise_name + '|' + r.set_number];
+    medals[ant ? setMedal(r, ant) : 'primeira']++;
+  });
 
   return {
     hasPrev,

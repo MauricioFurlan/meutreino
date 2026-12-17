@@ -42,8 +42,8 @@ eq('superou só no supino (e1rm subiu)', r.improved, [
   { exercise: 'Supino', weight: 42.5, reps: 10, prevWeight: 40, prevReps: 10 }
 ]);
 // aquec igual = prata; 42,5×10 ouro; 40×8 bronze; tríceps igual prata;
-// esteira 15>10 ouro; crucifixo sem referência = ouro (regra da bolinha)
-eq('medalhas iguais às bolinhas', r.medals, { ouro: 3, prata: 2, bronze: 1 });
+// esteira 15>10 ouro; crucifixo sem referência = primeira (✓ amarelo na bolinha)
+eq('medalhas iguais às bolinhas', r.medals, { ouro: 2, prata: 2, bronze: 1, primeira: 1 });
 
 const primeira = workoutSummary(hoje, []);
 eq('primeira vez: sem anterior', primeira.hasPrev, false);

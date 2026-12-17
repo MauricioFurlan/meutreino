@@ -177,11 +177,11 @@ const medalhaDe = (row) => (row.check.classList.valores().find(c => c.startsWith
   eq('caiu → bronze', medalhaDe(caiu), 'medal-bronze');
 }
 
-// Sem referência: ouro, mas o texto não inventa uma "última vez".
+// Sem referência: ✓ amarelo de primeira vez, e o texto não inventa uma "última vez".
 {
   const primeira = fakeRow({ kg: '50', reps: '10' });
   fakeApi.applyMedal(primeira);
-  eq('sem parâmetro → ouro', medalhaDe(primeira), 'medal-ouro');
+  eq('sem parâmetro → primeira (✓ amarelo)', medalhaDe(primeira), 'medal-primeira');
   eq('sem parâmetro não fala em última vez', primeira.check.title, 'Primeiro registro desta série');
 }
 
