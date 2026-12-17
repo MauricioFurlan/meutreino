@@ -1653,7 +1653,10 @@ function renderAlerts() {
   const in7days = new Date(now.getTime() + 7 * MS_DAY);
   const in5days = new Date(now.getTime() + 5 * MS_DAY);
   const dfmt = (iso) => new Date(iso + 'T00:00:00').toLocaleDateString('pt-BR');
-  const daysLeftOf = (exp) => Math.ceil((exp - now) / MS_DAY);
+  // Conta dias do calendário, não horas: amanhã é 1 dia, a qualquer hora.
+  // (round porque o horário de verão deixa um dia com 23 ou 25 horas.)
+  const hojeMeiaNoite = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const daysLeftOf = (exp) => Math.round((new Date(exp.getFullYear(), exp.getMonth(), exp.getDate()) - hojeMeiaNoite) / MS_DAY);
   // rank de gravidade: 0 = vencido, 1 = vence hoje, 2 = vence esta semana
   const rankOf = (exp) => exp < now ? 0 : (daysLeftOf(exp) === 0 ? 1 : 2);
 
@@ -1719,7 +1722,7 @@ function renderAlerts() {
       // O do aluno sai do app dele depois da data: aqui também não vira pendência.
       if (n.to_student && rank === 0) return;
       const label = rank === 0 ? 'Lembrete' : dl === 0 ? 'Lembrete hoje' : `Lembrete em ${dl} dia${dl !== 1 ? 's' : ''}`;
-      const msg = n.message ? ` — ${esc(n.message)}` : '';
+      const msg = n.message ? `: ${esc(n.message)}` : '';
       const carta = n.to_student ? mailIcon(!!n.student_seen_at) : '';
       push(s, { rank, when: n.alert_date, text: `${carta}${label} · ${dfmt(n.alert_date)}${msg}`,
         onclick: `openReminders('student','${s.id}')`, arrow: 'Ver lembretes' });
