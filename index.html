@@ -74,8 +74,8 @@
     .header-streak .flame-body { fill: #8a8a8a; stroke: #6b6b6b; }
     .header-streak.lit { color: #ff9800; }
     .header-streak.lit .flame-body { fill: #e53935; stroke: #ff9800; }
-    /* Sino: lembretes do professor. Só existe quando há algum não lido, e a bolinha
-       conta quantos. Com ele o cabeçalho cresce um pouco para as
+    /* Sino: lembretes do professor. Só existe quando há algum recado, e a bolinha
+       conta os não lidos. Com ele o cabeçalho cresce um pouco para as
        datas do plano caberem embaixo. */
     .bell-btn {
       position: absolute; top: 12px; right: 14px; z-index: 2; width: 34px; height: 30px; padding: 0;
@@ -91,12 +91,27 @@
       font-size: var(--fs-2xs); font-weight: 700; line-height: 17px; text-align: center;
     }
     .bell-count:empty { display: none; }
-    .reminder-read {
-      margin-top: 12px; min-height: 40px; padding: 6px 14px; cursor: pointer;
-      background: none; border: 1px solid var(--accent); border-radius: 8px;
-      color: var(--accent); font-size: var(--fs-sm); font-weight: 600;
+    /* Recados no sino: fechados mostram só o começo; o toque abre e marca
+       como lido. Não lido fica em destaque. */
+    .reminder-msg {
+      position: relative; cursor: pointer; padding: 12px 44px 12px 14px; margin-bottom: 10px;
+      background: var(--bg-input); border: 1px solid var(--bg-secondary); border-radius: 10px;
     }
-    .reminder-read:disabled { opacity: 0.5; }
+    .reminder-msg.unread { border-color: var(--accent); }
+    .reminder-msg-date { font-size: var(--fs-sm); font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; }
+    .reminder-msg.unread .reminder-msg-date { color: var(--accent); }
+    .reminder-msg-text {
+      font-size: var(--fs-md); color: var(--text); line-height: 1.5; margin-top: 4px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .reminder-msg.unread .reminder-msg-text { font-weight: 700; }
+    .reminder-msg.open .reminder-msg-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+    .reminder-msg-del {
+      position: absolute; top: 6px; right: 6px; width: 34px; height: 34px; padding: 0; cursor: pointer;
+      background: none; border: none; color: var(--text-muted); font-size: 22px; line-height: 1;
+    }
+    .reminder-msg-del:active { color: var(--error); }
+    .reminder-msg-del:disabled { opacity: 0.4; }
     .header.has-bell { min-height: 78px; }
     .header.has-bell .bell-btn { display: flex; }
     .header.has-bell .plan-title { padding: 0 44px; }
@@ -5058,10 +5073,12 @@ function closeNotesModal() {
   document.body.style.overflow = '';
 }
 
-// === Lembretes do professor para o aluno (sql/43) ===
-// Ficam no sino do cabeçalho até a data escolhida ou até o aluno marcar como
-// lida. Sem nenhum, o sino some.
+// === Lembretes do professor para o aluno (sql/43 e sql/46) ===
+// Ficam no sino do cabeçalho. Não lido: até a data escolhida pelo professor.
+// Lido (o aluno abriu a mensagem): até 10 dias depois da leitura. O aluno
+// também pode excluir pelo X. Sem nenhum, o sino some.
 let studentReminders = [];
+const REMINDER_READ_DAYS = 10;
 
 function reminderDateLabel(iso, hoje) {
   if (iso === hoje) return 'hoje';
@@ -5071,40 +5088,63 @@ function reminderDateLabel(iso, hoje) {
 
 async function loadStudentReminders() {
   if (viewerMode === 'self' || !studentId) return;
-  // Sem a migration 43 a consulta dá erro e nada aparece.
-  const { data, error } = await _sb.from('trainer_reminders')
-    .select('id, alert_date, message')
+  const hoje = getTodayDate();
+  const limite = new Date(Date.now() - REMINDER_READ_DAYS * 86400000).toISOString();
+  const base = () => _sb.from('trainer_reminders')
+    .select('id, alert_date, message, student_seen_at')
     .eq('student_id', studentId).eq('to_student', true)
-    .is('student_seen_at', null)
-    .gte('alert_date', getTodayDate())
     .order('alert_date', { ascending: true });
+  let { data, error } = await base().is('student_hidden_at', null)
+    .or(`and(student_seen_at.is.null,alert_date.gte.${hoje}),student_seen_at.gt."${limite}"`);
+  // Sem a migration 46 não existe student_hidden_at: mostra só os não lidos.
+  if (error) ({ data, error } = await base().is('student_seen_at', null).gte('alert_date', hoje));
   if (error) return;
   studentReminders = data || [];
   renderStudentReminders();
 }
 
 function renderStudentReminders() {
-  const n = studentReminders.length;
-  document.querySelector('.header').classList.toggle('has-bell', n > 0);
-  document.getElementById('bellCount').textContent = n || '';
+  const naoLidos = studentReminders.filter(r => !r.student_seen_at).length;
+  document.querySelector('.header').classList.toggle('has-bell', studentReminders.length > 0);
+  document.getElementById('bellCount').textContent = naoLidos || '';
   document.getElementById('bellBtn').setAttribute('aria-label',
-    'Lembretes do professor, ' + n + (n === 1 ? ' não lido' : ' não lidos'));
+    'Lembretes do professor, ' + naoLidos + (naoLidos === 1 ? ' não lido' : ' não lidos'));
 }
 
 function renderRemindersList() {
   const hoje = getTodayDate();
-  // Quem marca é o aluno: o professor acompanhando só lê.
-  const botao = (r) => viewerMode === 'student'
-    ? `<button type="button" class="reminder-read" onclick="markReminderRead('${r.id}', this)">Marcar como lida</button>` : '';
-  document.getElementById('notesModalBody').innerHTML = '<div class="note-render">' + studentReminders.map(r =>
-    `<div class="note-section"><div class="note-section-title">${reminderDateLabel(r.alert_date, hoje)}</div><div class="note-line">${esc(r.message)}</div>${botao(r)}</div>`).join('') + '</div>';
+  // Quem exclui é o aluno: o professor acompanhando só lê.
+  const x = (r) => viewerMode === 'student'
+    ? `<button type="button" class="reminder-msg-del" aria-label="Excluir mensagem" onclick="event.stopPropagation(); hideReminder('${r.id}', this)">&times;</button>` : '';
+  document.getElementById('notesModalBody').innerHTML = studentReminders.map(r =>
+    `<div class="reminder-msg${r.student_seen_at ? '' : ' unread'}" data-id="${r.id}" onclick="openReminderMsg('${r.id}', this)">` +
+    `<div class="reminder-msg-date">${reminderDateLabel(r.alert_date, hoje)}</div>` +
+    `<div class="reminder-msg-text">${esc(r.message)}</div>${x(r)}</div>`).join('');
 }
 
-async function markReminderRead(id, btn) {
+// Abrir a mensagem é o que conta como lida.
+async function openReminderMsg(id, el) {
+  el.classList.toggle('open');
+  const r = studentReminders.find(x => x.id === id);
+  if (!r || r.student_seen_at || viewerMode !== 'student') return;
+  r.student_seen_at = new Date().toISOString();
+  el.classList.remove('unread');
+  renderStudentReminders();
+  try {
+    const { error } = await _sb.rpc('mark_reminder_seen', { p_id: id });
+    if (error) throw error;
+  } catch (e) {
+    r.student_seen_at = null;
+    el.classList.add('unread');
+    renderStudentReminders();
+  }
+}
+
+async function hideReminder(id, btn) {
   btn.disabled = true;
   let falhou = false;
-  try { falhou = !!(await _sb.rpc('mark_reminder_seen', { p_id: id })).error; } catch (e) { falhou = true; }
-  if (falhou) { btn.disabled = false; showToast('Não salvou, tente de novo', true); return; }
+  try { falhou = !!(await _sb.rpc('hide_reminder', { p_id: id })).error; } catch (e) { falhou = true; }
+  if (falhou) { btn.disabled = false; showToast('Não excluiu, tente de novo', true); return; }
   studentReminders = studentReminders.filter(r => r.id !== id);
   renderStudentReminders();
   if (studentReminders.length) renderRemindersList(); else closeNotesModal();
