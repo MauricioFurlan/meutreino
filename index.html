@@ -654,6 +654,23 @@
     .share-styles button.selected { border-color: var(--accent); color: var(--accent); }
     .share-preview canvas { display: block; width: 100%; height: auto; }
     .summary-divider { border: none; border-top: 1px solid var(--border-light); margin: 20px 0 16px; }
+    /* Nota do app: mesma cor das setas (verde 4–5, cinza 3, vermelho 1–2). */
+    .app-score {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      margin-bottom: 18px; padding: 12px 14px; border-radius: 12px;
+      background: rgba(var(--score-rgb), 0.1); border: 1px solid rgba(var(--score-rgb), 0.35);
+    }
+    .app-score[hidden] { display: none; }
+    .app-score.up { --score: #22c55e; --score-rgb: 34, 197, 94; }
+    .app-score.eq { --score: #94a3b8; --score-rgb: 148, 163, 184; }
+    .app-score.down { --score: #ef4444; --score-rgb: 239, 68, 68; }
+    .app-score-title { font-size: var(--fs-base); font-weight: 700; color: var(--text); }
+    .app-score-sub { font-size: var(--fs-2xs); color: var(--text-muted3); margin-top: 2px; }
+    .app-score-pips { display: flex; gap: 4px; margin-top: 8px; }
+    .app-score-pips i { width: 18px; height: 5px; border-radius: 3px; background: rgba(var(--score-rgb), 0.2); }
+    .app-score-pips i.on { background: var(--score); }
+    .app-score-value { font-size: 32px; font-weight: 800; line-height: 1; color: var(--score); font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .app-score-value span { font-size: var(--fs-base); font-weight: 600; color: var(--text-muted3); margin-left: 2px; }
     .summary-given { font-size: var(--fs-sm); color: var(--text-muted); margin-bottom: 16px; }
     .summary-given strong { color: var(--accent); font-size: var(--fs-lg); }
     .summary-given p { margin-top: 6px; color: var(--text); white-space: pre-wrap; }
@@ -1411,6 +1428,7 @@
       <div id="summaryBody"></div>
       <button type="button" class="share-open-btn" id="summaryShareBtn" onclick="openShareModal(ratingSessionId)" hidden>Compartilhar treino</button>
       <hr class="summary-divider">
+      <div class="app-score" id="appScore" hidden></div>
       <div class="summary-given" id="summaryGiven" style="display:none;"></div>
       <div id="ratingForm">
       <h3>Como foi o treino?</h3>
@@ -4272,6 +4290,7 @@ function openRatingModal(sessionId) {
   document.getElementById('summaryBody').innerHTML = '<div class="summary-loading">Montando o resumo...</div>';
   document.getElementById('summaryShareBtn').hidden = true;
   document.getElementById('summaryGiven').style.display = 'none';
+  document.getElementById('appScore').hidden = true;
   document.getElementById('ratingForm').style.display = '';
   document.getElementById('summaryDoneBtn').textContent = 'Concluir';
   document.getElementById('ratingModal').classList.add('show');
@@ -4392,6 +4411,7 @@ async function loadWorkoutSummary(sessionId) {
         `<div class="summary-line">${esc(pulados.join(', '))}</div></div>`;
     }
     body.innerHTML = html;
+    renderAppScore(r);
 
     // Já avaliado (resumo reaberto): mostra o que foi dado, sem formulário.
     if (session.rating != null || session.feedback_text) {
@@ -4406,6 +4426,21 @@ async function loadWorkoutSummary(sessionId) {
     console.log('Erro ao montar resumo:', e);
     if (ratingSessionId === sessionId) body.innerHTML = '<div class="summary-loading">Não foi possível carregar o resumo agora.</div>';
   }
+}
+
+// Nota que o app dá ao treino (appScore em metrics.js), logo acima da nota do
+// aluno. Sem séries comparáveis (primeira vez do treino) não aparece.
+function renderAppScore(r) {
+  const el = document.getElementById('appScore');
+  const nota = r.hasPrev ? appScore(r.medals) : null;
+  el.hidden = nota == null;
+  if (nota == null) return;
+  const tom = nota >= 4 ? 'up' : nota <= 2 ? 'down' : 'eq';
+  const pips = [1, 2, 3, 4, 5].map(i => `<i class="${i <= nota ? 'on' : ''}"></i>`).join('');
+  el.className = 'app-score ' + tom;
+  el.innerHTML = `<div class="app-score-text"><div class="app-score-title">Nota do app</div>` +
+    `<div class="app-score-sub">pelas séries comparadas com a última vez</div><div class="app-score-pips">${pips}</div></div>` +
+    `<div class="app-score-value" aria-label="${nota} de 5">${nota}<span>/5</span></div>`;
 }
 
 // === Compartilhar o treino como imagem ===

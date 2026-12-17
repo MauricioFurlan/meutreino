@@ -5,7 +5,7 @@ import vm from 'vm';
 
 const METRICS = fs.readFileSync('public/metrics.js', 'utf8');
 const api = new vm.Script(METRICS + '\n;window.Metrics').runInNewContext({ window: {} });
-const { workoutSummary } = api;
+const { workoutSummary, appScore } = api;
 
 let pass = 0, fail = 0;
 const eq = (nome, real, esperado) => {
@@ -44,6 +44,14 @@ eq('superou só no supino (e1rm subiu)', r.improved, [
 // aquec igual = prata; 42,5×10 ouro; 40×8 bronze; tríceps igual prata;
 // esteira 15>10 ouro; crucifixo sem referência = primeira (✓ amarelo na bolinha)
 eq('medalhas iguais às bolinhas', r.medals, { ouro: 2, prata: 2, bronze: 1, primeira: 1 });
+
+// Nota do app: superou 2, igual 1, abaixo 0, de 1 a 5.
+const m = (ouro, prata, bronze, primeira = 0) => ({ ouro, prata, bronze, primeira });
+eq('nota: tudo superado = 5', appScore(m(4, 0, 0)), 5);
+eq('nota: tudo igual = 3', appScore(m(0, 5, 0)), 3);
+eq('nota: tudo abaixo = 1', appScore(m(0, 0, 3)), 1);
+eq('nota: deste treino (2 sup, 2 igual, 1 abaixo) = 3', appScore(r.medals), 3);
+eq('nota: só primeira vez = sem nota', appScore(m(0, 0, 0, 6)), null);
 
 const primeira = workoutSummary(hoje, []);
 eq('primeira vez: sem anterior', primeira.hasPrev, false);

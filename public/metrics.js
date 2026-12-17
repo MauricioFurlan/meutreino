@@ -463,6 +463,16 @@ function workoutSummary(today, prev) {
   };
 }
 
+// Nota do app para o treino, de 1 a 5, pelas setas das séries comparadas com
+// a última vez: superou vale 2, igual 1, abaixo 0. Tudo superado = 5, tudo
+// igual = 3, tudo abaixo = 1. Série de primeira vez não entra (não tem com o
+// que comparar); sem nenhuma comparável não há nota (null).
+function appScore(medals) {
+  const n = medals.ouro + medals.prata + medals.bronze;
+  if (!n) return null;
+  return 1 + Math.round(4 * (2 * medals.ouro + medals.prata) / (2 * n));
+}
+
 // Exposto para os testes em Node (que avaliam este arquivo com um `window` falso).
 // No browser as declarações acima já são globais e as páginas as usam direto.
 if (typeof window !== 'undefined') {
@@ -475,6 +485,6 @@ if (typeof window !== 'undefined') {
     cardioComparison, cardioChartInfo,
     e1rm, hardVolume, setMedal,
     prescribedDaySet, isTrainingDate, computeStreak, computeStreakCyclic,
-    workoutSummary
+    workoutSummary, appScore
   };
 }
