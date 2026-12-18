@@ -1724,7 +1724,9 @@ function renderAlerts() {
       const label = rank === 0 ? 'Lembrete' : dl === 0 ? 'Lembrete hoje' : `Lembrete em ${dl} dia${dl !== 1 ? 's' : ''}`;
       const msg = n.message ? `: ${esc(n.message)}` : '';
       const carta = n.to_student ? mailIcon(!!n.student_seen_at) : '';
-      push(s, { rank, when: n.alert_date, text: `${carta}${label} · ${dfmt(n.alert_date)}${msg}`,
+      // title sobe para antes do nome quando é o único aviso do aluno.
+      push(s, { rank, when: n.alert_date, title: label, carta, detail: `${dfmt(n.alert_date)}${msg}`,
+        text: `${carta}${label} · ${dfmt(n.alert_date)}${msg}`,
         onclick: `openReminders('student','${s.id}')`, arrow: 'Ver lembretes' });
       bump('note', rank, s.id);
     });
@@ -1771,16 +1773,22 @@ function renderAlerts() {
   const hiddenCount = soon.length - visibleSoon.length;
 
   const cardsHtml = urgent.concat(visibleSoon).map(g => {
+    // Aviso único com título ("Lembrete em 1 dia"): o título vai antes do nome
+    // e a linha de baixo fica só com a data e a mensagem.
+    const sozinho = g.items.length === 1 && g.items[0].title ? g.items[0] : null;
+    const nome = sozinho ? `${sozinho.title} · ${esc(g.student.full_name)}` : esc(g.student.full_name);
     const items = [...g.items]
       .sort((a, b) => a.rank - b.rank || a.when.localeCompare(b.when))
       .map(it => {
         const go = it.arrow ? `<span class="go arrow" role="img" aria-label="${it.arrow}"></span>`
           : it.go ? `<span class="go">${it.go}</span>` : '';
         return it.onclick
-          ? `<div class="alert-item link" onclick="${it.onclick}"><span>${it.text}</span>${go}</div>`
-          : `<div class="alert-item">${it.text}</div>`;
+        const text = it === sozinho ? it.carta + it.detail : it.text;
+        return it.onclick
+          ? `<div class="alert-item link" onclick="${it.onclick}"><span>${text}</span>${go}</div>`
+          : `<div class="alert-item">${text}</div>`;
       }).join('');
-    return `<div class="alert-card ${sevCls(g.rank)}"><div class="name">${esc(g.student.full_name)}</div>${items}</div>`;
+    return `<div class="alert-card ${sevCls(g.rank)}"><div class="name">${nome}</div>${items}</div>`;
   }).join('');
 
   let moreBtn = '';
