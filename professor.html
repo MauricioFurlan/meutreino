@@ -1782,7 +1782,6 @@ function renderAlerts() {
       .map(it => {
         const go = it.arrow ? `<span class="go arrow" role="img" aria-label="${it.arrow}"></span>`
           : it.go ? `<span class="go">${it.go}</span>` : '';
-        return it.onclick
         const text = it === sozinho ? it.carta + it.detail : it.text;
         return it.onclick
           ? `<div class="alert-item link" onclick="${it.onclick}"><span>${text}</span>${go}</div>`
