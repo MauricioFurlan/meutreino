@@ -151,6 +151,16 @@
     .mail-icon { width: 16px; height: 16px; vertical-align: -3px; margin-right: 6px; flex-shrink: 0; }
     .mail-icon.unread { color: #ff9800; }
     .mail-icon.read { color: #4caf50; }
+    /* Lembretes do aluno no card, de qualquer data: laranja vai para o aluno,
+       azul é só do professor. A margem negativa dá área de toque sem crescer a linha. */
+    .reminder-mail {
+      display: inline-flex; align-items: center; gap: 4px; background: none; border: none; cursor: pointer;
+      padding: 8px 6px; margin: -8px 0 -8px 4px; font: inherit; font-size: var(--fs-xs); font-weight: 700;
+      line-height: 1; vertical-align: middle; white-space: nowrap;
+    }
+    .reminder-mail svg { width: 16px; height: 16px; }
+    .reminder-mail.aluno { color: #ff9800; }
+    .reminder-mail.prof { color: #4da3ff; }
     .alert-item .go { color: #ff9800; font-size: var(--fs-xs); white-space: nowrap; flex-shrink: 0; }
     /* Só a setinha, do tamanho da que abre o card, apontando para o lado. */
     .alert-item .go.arrow { align-self: center; display: inline-flex; padding: 0 6px; }
@@ -1086,6 +1096,19 @@ function reminderCount(studentId) {
   return (noteAlertMap[studentId] || []).length;
 }
 
+// Cartinhas com a quantidade, uma por destinatário. Conta todos os lembretes
+// cadastrados, vencidos ou futuros, como o "Lembretes (n)" das ações.
+function reminderMails(studentId) {
+  const todos = noteAlertMap[studentId] || [];
+  const doAluno = todos.filter(r => r.to_student).length;
+  const carta = (cls, n, quem) => {
+    if (!n) return '';
+    const dica = `${n} lembrete${n !== 1 ? 's' : ''} para o ${quem}`;
+    return `<button type="button" class="reminder-mail ${cls}" title="${dica}" aria-label="${dica}" onclick="event.stopPropagation(); openReminders('student','${studentId}')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="1"/><path d="M3 6l9 7 9-7"/></svg>${n}</button>`;
+  };
+  return carta('aluno', doAluno, 'aluno') + carta('prof', todos.length - doAluno, 'professor');
+}
+
 function openReminders(kind, id) {
   // O nome vem do array, não do onclick: um aluno chamado O'Brien ou com aspas
   // no nome quebraria o atributo (esc() escapa < e >, não aspas).
@@ -1593,7 +1616,7 @@ function renderStudents() {
           <div class="student-name"><span class="student-name-text">${esc(s.full_name)}</span> <button class="edit-icon" onclick="openEditModal('${s.id}')">✏️</button>${getStreakHtml(s.id)}${bday.badge}</div>
           <div class="student-meta">
             ${s.gym_name ? `<span class="gym">${esc(s.gym_name)} · </span>` : ''}
-            até ${expiresText}
+            até ${expiresText}${reminderMails(s.id)}
           </div>
           ${getSessionHtml(s.id)}
           </div>
@@ -2143,6 +2166,7 @@ function renderStudentsTable(lista, convites) {
           <a href="treinador.html?aluno=${s.id}" title="Ver resultados">${esc(s.full_name)}</a>
           ${s.status === 'suspended' ? '<span class="r-tag off">Desativado</span>' : ''}
           ${deskBdayTag(s.birth_date)}
+          ${reminderMails(s.id)}
         </div>
         <div class="r-sub">${s.gym_name ? esc(s.gym_name) : esc(s.email || '')}</div>
       </td>
