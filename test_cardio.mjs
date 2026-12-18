@@ -343,7 +343,7 @@ eq('força: sem pill quando todo descanso virou botão',
   /rest-pill/.test(cardForca), false);
 eq('força: coluna do descanso tem título',
   /col-title col-rest/.test(cardForca), true);
-eq('força: mantém KG e REPS',       /KG[\s\S]*REPS/.test(cardForca), true);
+eq('força: mantém REPS e KG',       /REPS[\s\S]*KG/.test(cardForca), true);
 eq('força: sem input de minutos',   /minutes-input/.test(cardForca), false);
 
 const cardUniforme = renderApi.renderExerciseCard('Segunda', 2, {
@@ -366,7 +366,7 @@ eq('sem descanso prescrito: sem pill', /rest-pill/.test(semDescanso), false);
 eq('sem descanso prescrito: sem coluna de tempo',
   /rest-cell|col-rest|has-rest/.test(semDescanso), false);
 eq('sem descanso prescrito: header volta ao formato antigo',
-  /<div class="set-row set-header"><span class="set-label"><\/span><span class="col-title">KG<\/span><span class="col-title">REPS<\/span><span><\/span><\/div>/.test(semDescanso),
+  /<div class="set-row set-header"><span class="set-label"><\/span><span class="col-title">REPS<\/span><span class="col-title">KG<\/span><span><\/span><\/div>/.test(semDescanso),
   true);
 // Texto livre também não cria coluna: nada ali vira cronômetro.
 const soLivre = renderApi.renderExerciseCard('Segunda', 9, {

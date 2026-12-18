@@ -1167,13 +1167,13 @@
       flex: 0 1 auto; min-height: 0; overflow-y: auto; margin-top: 16px;
     }
 
-    /* Linha da série: [rótulo / descanso] [KG] [REPS] [concluir] */
+    /* Linha da série: [rótulo / descanso] [REPS] [KG] [concluir] */
     .exercise-card.focus-mode .set-list > .set-row:not(.set-header) {
       flex: 0 0 auto; height: 80px;
       display: grid;
       grid-template-columns: 74px 1fr 1fr 52px;
       grid-template-rows: 1fr 1fr;
-      grid-template-areas: "label kg reps check" "rest kg reps check";
+      grid-template-areas: "label reps kg check" "rest reps kg check";
       column-gap: 10px; row-gap: 4px;
       margin: 0; padding: 8px 10px;
       background: var(--bg-input); border-radius: 14px; box-shadow: none;
@@ -1210,7 +1210,7 @@
     }
     .exercise-card.focus-mode .check-icon svg { width: 24px; height: 24px; }
 
-    /* Cabeçalho KG / REPS alinhado com as colunas das linhas */
+    /* Cabeçalho REPS / KG alinhado com as colunas das linhas */
     .exercise-card.focus-mode .set-list > .set-header {
       flex: 0 0 auto; display: grid;
       grid-template-columns: 74px 1fr 1fr 52px; column-gap: 10px;
@@ -2423,7 +2423,7 @@ function fillRowFromSuggestion(row) {
   // Sem treino anterior nesta ficha, vale o peso inicial sugerido pelo professor.
   const peso = row.dataset.copyWeight || (ref && ref.weight) || wi.dataset.suggested || '';
   const reps = (ref && ref.reps) || (peso && prescribedReps(ri.dataset.prescribed)) || '';
-  if (!peso && !reps) return wi;
+  if (!peso && !reps) return ri; // primeiro campo da linha
   if (peso) wi.value = peso;
   if (!reps) return ri;
   ri.value = reps;
@@ -2622,7 +2622,7 @@ function updateWorkoutProgress() {
   box.hidden = false;
 }
 
-// Enter / "próximo" do teclado: kg → reps → kg da próxima série.
+// Enter / "próximo" do teclado: reps → kg → reps da próxima série.
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Enter') return;
   const input = e.target.closest && e.target.closest('.set-row input');
@@ -3843,7 +3843,7 @@ function renderExerciseCard(day, exIdx, ex) {
   if (allCardio) {
     html += `<div class="set-row cardio-row set-header${restClass}"><span class="set-label"></span><span class="col-title">MINUTOS</span>${restHeader}<span></span></div>`;
   } else {
-    html += `<div class="set-row set-header${restClass}"><span class="set-label"></span><span class="col-title">KG</span><span class="col-title">REPS</span>${restHeader}<span></span></div>`;
+    html += `<div class="set-row set-header${restClass}"><span class="set-label"></span><span class="col-title">REPS</span><span class="col-title">KG</span>${restHeader}<span></span></div>`;
   }
   // Sets
   sets.forEach((set, setIdx) => {
@@ -3861,8 +3861,9 @@ function renderExerciseCard(day, exIdx, ex) {
     } else {
       // Peso inicial sugerido na ficha: só placeholder, some quando há registro anterior.
       const sugerido = Number(set.weight) > 0 ? String(Number(set.weight)) : '';
-      html += `<input type="number" class="weight-input" enterkeyhint="next" placeholder="${sugerido ? sugerido + ' kg' : '-'}" data-suggested="${sugerido}" inputmode="decimal">`;
+      // Repetições primeiro, depois o peso: é a ordem em que o aluno anota.
       html += `<input type="number" class="reps-input" enterkeyhint="next" placeholder="${esc(repsText)}" data-prescribed="${esc(repsText)}" inputmode="numeric">`;
+      html += `<input type="number" class="weight-input" enterkeyhint="next" placeholder="${sugerido ? sugerido + ' kg' : '-'}" data-suggested="${sugerido}" inputmode="decimal">`;
     }
     // Descanso desta serie: o valor prescrito e o proprio botao do cronometro.
     // Serie sem tempo (ou com texto livre, 'ate recuperar') fica com a celula
