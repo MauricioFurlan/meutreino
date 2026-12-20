@@ -407,6 +407,17 @@
           <div class="field field-full"><label>Restrições / Limitações</label><textarea id="fRestr" placeholder="Movimentos que não pode fazer, etc."></textarea></div>
         </div>
         <div class="field-row">
+          <div class="field"><label for="fErgo">Usa recurso ergogênico?</label>
+            <select id="fErgo"><option value="">Não informado</option><option>Não</option><option>Sim</option><option>Já usou, não usa mais</option></select>
+          </div>
+          <div class="field"><label for="fSexo">Sexo</label>
+            <select id="fSexo"><option value="">Não informado</option><option value="M">Masculino</option><option value="F">Feminino</option></select>
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field field-full"><label for="fErgoQuais">Quais recursos ergogênicos</label><textarea id="fErgoQuais" placeholder="Ex.: testosterona, creatina, cafeína. Desde quando?"></textarea></div>
+        </div>
+        <div class="field-row">
           <div class="field"><label>Nível de atividade</label>
             <select id="fNivel"><option value="">-</option><option>Sedentário</option><option>Leve</option><option>Moderado</option><option>Ativo</option><option>Muito ativo</option></select>
           </div>
@@ -649,7 +660,7 @@ function collectFormData() {
     circunferencias: { cintura: n('fCintura'), abdomen: n('fAbdomen'), quadril: n('fQuadril'), torax: n('fTorax'), ombro: n('fOmbro'), braco_d_relaxado: n('fBracoDR'), braco_d_contraido: n('fBracoDC'), braco_e_relaxado: n('fBracoER'), braco_e_contraido: n('fBracoEC'), antebraco_d: n('fAntebD'), antebraco_e: n('fAntebE'), coxa_d: n('fCoxaD'), coxa_e: n('fCoxaE'), panturrilha_d: n('fPantD'), panturrilha_e: n('fPantE') },
     dobras: { triceps: n('fDTriceps'), subescapular: n('fDSubesc'), supra_iliaca: n('fDSupra'), abdominal: n('fDAbdom'), coxa: n('fDCoxa'), axilar_media: n('fDAxilar'), toracica: n('fDToracica') },
     composicao: { gordura: n('fGord'), massa_magra: n('fMagra'), massa_gorda: n('fGorda'), massa_magra_perc: n('fMagraPerc') },
-    saude: { lesoes: v('fLesoes'), medicamentos: v('fMeds'), restricoes: v('fRestr'), nivel_atividade: v('fNivel') },
+    saude: { lesoes: v('fLesoes'), medicamentos: v('fMeds'), restricoes: v('fRestr'), ergogenicos: v('fErgo'), ergogenicos_quais: v('fErgoQuais'), nivel_atividade: v('fNivel') },
     observacoes: v('fObs')
   };
 }
@@ -675,6 +686,7 @@ async function saveAssessment(e) {
     ({ error } = await _sb.from('assessments').insert(insertData));
   }
 
+  if (!error) error = await saveSexo();
   btn.disabled = false;
   if (error) { showToast('Erro: ' + error.message, true); return; }
   showToast(editingId ? 'Avaliação atualizada!' : 'Avaliação salva!');
@@ -682,6 +694,20 @@ async function saveAssessment(e) {
   document.getElementById('assessmentForm').reset();
   await loadAssessments();
   populatePlaceholders();
+}
+
+// O sexo é do cadastro, não da avaliação: uma fonte só para a ficha, o PDF e a
+// IA. Aqui o professor só confere ou corrige. Devolve o erro, se houver.
+async function saveSexo() {
+  const sex = document.getElementById('fSexo').value || null;
+  if (sex === (studentInfo?.sex || null)) return null;
+  const { data, error } = await _sb.from(studentId ? 'profiles' : 'invites')
+    .update({ sex }).eq('id', studentId || inviteId).select('id').maybeSingle();
+  if (error) return error;
+  if (!data) return { message: 'a avaliação foi salva, mas o sexo não pôde ser atualizado no cadastro.' };
+  studentInfo = Object.assign({}, studentInfo, { sex });
+  renderInfoBar(studentInfo);
+  return null;
 }
 
 // === Cancelar edição (volta ao modo criação) ===
@@ -753,6 +779,8 @@ function editAssessment() {
   document.getElementById('fLesoes').value = saude.lesoes || '';
   document.getElementById('fMeds').value = saude.medicamentos || '';
   document.getElementById('fRestr').value = saude.restricoes || '';
+  document.getElementById('fErgo').value = saude.ergogenicos || '';
+  document.getElementById('fErgoQuais').value = saude.ergogenicos_quais || '';
   document.getElementById('fNivel').value = saude.nivel_atividade || '';
   document.getElementById('fObs').value = d.observacoes || '';
 
@@ -770,6 +798,7 @@ function editAssessment() {
 
 // === Pré-popular placeholders com última avaliação ===
 function populatePlaceholders() {
+  document.getElementById('fSexo').value = studentInfo?.sex || '';
   if (assessments.length === 0) return;
   const last = assessments[assessments.length - 1]; // última por data (assessments já vem ordenado asc)
   const d = last.data || {};
@@ -812,6 +841,10 @@ function populatePlaceholders() {
   set('fLesoes', saude.lesoes);
   set('fMeds', saude.medicamentos);
   set('fRestr', saude.restricoes);
+  // Seleção não tem placeholder: parte da última resposta, e o professor troca
+  // se mudou. Em branco, o uso sumiria da avaliação nova sem ninguém notar.
+  document.getElementById('fErgo').value = saude.ergogenicos || '';
+  document.getElementById('fErgoQuais').value = saude.ergogenicos_quais || '';
   set('fNivel', saude.nivel_atividade);
   set('fObs', d.observacoes);
 }
@@ -913,6 +946,8 @@ function viewAssessment(id) {
     row('Lesões / Cirurgias', saude.lesoes),
     row('Medicamentos', saude.medicamentos),
     row('Restrições', saude.restricoes),
+    row('Recurso ergogênico', saude.ergogenicos),
+    row('Quais', saude.ergogenicos_quais),
     row('Nível de atividade', saude.nivel_atividade)
   ]);
 
@@ -2005,12 +2040,13 @@ function generatePDF() {
   }
 
   // ---------- saúde ----------
-  const temSaude = saude.lesoes || saude.medicamentos || saude.restricoes || saude.nivel_atividade;
+  const temSaude = saude.ergogenicos || saude.ergogenicos_quais || saude.lesoes || saude.medicamentos || saude.restricoes || saude.nivel_atividade;
   if (temSaude) {
     sectionTitle('Saúde e histórico');
     if (saude.nivel_atividade) textBlock('Nível de atividade física', saude.nivel_atividade);
     if (saude.lesoes)          textBlock('Lesões / cirurgias', saude.lesoes);
     if (saude.medicamentos)    textBlock('Medicamentos', saude.medicamentos);
+    if (saude.ergogenicos || saude.ergogenicos_quais) textBlock('Recurso ergogênico', [saude.ergogenicos, saude.ergogenicos_quais].filter(Boolean).join(': '));
     if (saude.restricoes)      textBlock('Restrições / limitações', saude.restricoes);
     y += 2;
   }

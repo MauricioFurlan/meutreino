@@ -38,7 +38,7 @@ const MODEL = 'claude-opus-5-5';
 // Mudou o texto de um prompt ou o formato da resposta? Suba a versão: isso
 // invalida o cache das respostas antigas.
 const PROMPT_VERSION = 'v1'; // análise das fotos
-const TREINO_VERSION = 'v5'; // treino: separada para não invalidar as análises já feitas
+const TREINO_VERSION = 'v6'; // treino: separada para não invalidar as análises já feitas
 // Chamadas reais à IA por professor por mês (cache não conta). Owner não tem limite.
 const MONTHLY_LIMIT = 60;
 const HISTORY_DAYS = 84; // 12 semanas de histórico
@@ -268,10 +268,16 @@ async function personInfo(studentId: string | null, inviteId: string | null) {
 }
 
 // Dados da avaliação que vão para a IA. "observacoes" fica de fora da análise
-// do físico: é anotação privada do professor e o resultado é lido pelo aluno.
-function assessmentForAI(data: Record<string, unknown>, includePrivate: boolean) {
-  const { observacoes, ...rest } = data ?? {};
-  return includePrivate ? { ...rest, observacoes } : rest;
+// do físico: é anotação privada do professor e o resultado é lido pelo aluno. O
+// uso de ergogênicos também: só interessa para montar o treino.
+function assessmentForAI(data: Record<string, any>, includePrivate: boolean) {
+  if (includePrivate) return { ...data };
+  const { observacoes: _obs, ...rest } = data ?? {};
+  if (rest.saude) {
+    const { ergogenicos: _e, ergogenicos_quais: _q, ...saude } = rest.saude;
+    rest.saude = saude;
+  }
+  return rest;
 }
 
 async function analisarFotos(caller: Caller, body: { assessment_id?: string; check?: boolean }) {
@@ -434,11 +440,18 @@ const TREINO_SYSTEM = `Você é um assistente de um personal trainer. Monta um R
 
 O treino nasce da AVALIAÇÃO, não do treino anterior. Ordem de importância:
 1. Pedido do professor (objetivo, dias, duração, observações).
-2. Avaliação física e saúde (lesões, restrições, medicamentos) e a análise do físico pelas fotos: definem a divisão, a ênfase de cada dia, a escolha dos exercícios e o volume por grupo muscular.
+2. Avaliação física e saúde (lesões, restrições, medicamentos, recursos ergogênicos), sexo, idade e a análise do físico pelas fotos: definem a divisão, a ênfase de cada dia, a escolha dos exercícios e o volume por grupo muscular.
 3. Histórico de execução, notas e comentários do aluno: servem para CALIBRAR (volume que ele aguenta, frequência real, cargas, o que dói, o que não funciona), nunca como molde do treino novo.
 
 Regras:
 - Respeite lesões e restrições. Na dúvida, escolha a variação mais segura e explique na justificativa.
+- Considere o sexo e a idade para calibrar volume, intervalos, faixas de repetições e cargas iniciais. A ênfase muscular vem do objetivo, da avaliação e do pedido do professor: não presuma preferências pelo sexo (mulher não significa treino só de glúteo, nem carga leve).
+- Considere os recursos ergogênicos ("saude.ergogenicos" e "saude.ergogenicos_quais"):
+  - Uso atual de hormônios ou anabolizantes: a recuperação muscular costuma permitir mais volume ou frequência, mas tendões e articulações não acompanham no mesmo ritmo. Aumente aos poucos, sem saltos de carga, e mantenha trabalho cardiorrespiratório.
+  - Suplementos comuns (creatina, cafeína, whey) não mudam o volume.
+  - "Já usou, não usa mais": não conte com recuperação extra; prefira volume moderado.
+  - Sem informação: monte como quem não usa e não faça suposições.
+  - Nunca recomende, avalie ou cite dose de substância. Só mencione o assunto na "justificativa"; jamais em título, subtítulo ou observação, que o aluno lê.
 - Dê prioridade às regiões marcadas para desenvolver na análise do físico e às prioridades listadas nela: elas recebem mais volume, entram no começo da sessão ou em mais dias. Monte a ficha a partir dessas necessidades, como se fosse do zero, e só depois olhe o treino anterior.
 - O treino novo é um novo ciclo, com estímulo novo. NÃO repita a ficha anterior ("treino_anterior" e os exercícios com "no_treino_anterior"): troque a maioria dos exercícios por variações (outro equipamento, pegada, ângulo, unilateral x bilateral), e mude também faixas de repetições, ordem ou técnicas quando fizer sentido. No máximo cerca de 1/3 dos exercícios pode se repetir, e só os que têm motivo claro (básico que vem evoluindo e atende à avaliação, ou única opção segura para uma restrição); diga em "decisoes" quais ficaram e por quê. A estrutura (divisão dos dias) também pode mudar se a avaliação pedir.
 - Ajuste o volume à frequência REAL do aluno no histórico, não só à pedida. Se ele falta muito, prefira menos dias ou sessões mais curtas e diga isso na justificativa.
