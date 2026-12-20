@@ -33,7 +33,7 @@ const MODEL = 'claude-opus-5-5';
 // Mudou o texto de um prompt ou o formato da resposta? Suba a versão: isso
 // invalida o cache das respostas antigas.
 const PROMPT_VERSION = 'v1'; // análise das fotos
-const TREINO_VERSION = 'v4'; // treino: separada para não invalidar as análises já feitas
+const TREINO_VERSION = 'v5'; // treino: separada para não invalidar as análises já feitas
 // Chamadas reais à IA por professor por mês (cache não conta). Owner não tem limite.
 const MONTHLY_LIMIT = 60;
 const HISTORY_DAYS = 84; // 12 semanas de histórico
@@ -336,6 +336,8 @@ async function analisarFotos(caller: Caller, body: { assessment_id?: string; che
 // ---------------------------------------------------------------------
 // 2. Geração do treino
 // ---------------------------------------------------------------------
+const GRUPO_DESC = 'Biset/triset: mesma letra minúscula ("a", "b"...) nos exercícios seguidos que são feitos juntos. String vazia para exercício normal.';
+
 const TREINO_SCHEMA = {
   type: 'object',
   additionalProperties: false,
@@ -383,9 +385,10 @@ const TREINO_SCHEMA = {
             items: {
               type: 'object',
               additionalProperties: false,
-              required: ['nome', 'observacao', 'series'],
+              required: ['nome', 'observacao', 'grupo', 'series'],
               properties: {
-                nome: { type: 'string' },
+                nome: { type: 'string', description: 'Um exercício só. Nunca dois nomes juntos.' },
+                grupo: { type: 'string', description: GRUPO_DESC },
                 observacao: { type: 'string', description: 'Dica curta de execução para o aluno, ou string vazia.' },
                 series: {
                   type: 'array',
@@ -416,6 +419,11 @@ const TREINO_SCHEMA = {
   },
 };
 
+// O app tem biset/triset de verdade (campo "group" do exercício): o aluno vê os
+// exercícios na mesma moldura e as séries alternam entre eles.
+const REGRAS_GRUPO = `- Biset, triset e superset: cada exercício é um item separado em "exercicios", com as próprias séries, um logo depois do outro e com a mesma letra em "grupo" (2 exercícios = biset, 3 = triset). Use outra letra para outro grupo do mesmo dia. NUNCA junte dois exercícios em um nome ("Crucifixo + Face pull") nem escreva "biset", "triset" ou "combinado com" em nome ou observação: é o campo "grupo" que mostra isso ao aluno.
+- Dentro de um grupo, dê o mesmo número de séries a todos os exercícios. O descanso vem só depois do último: nos anteriores, deixe "descanso" vazio.`;
+
 const TREINO_SYSTEM = `Você é um assistente de um personal trainer. Monta um RASCUNHO de treino de musculação que o professor vai revisar e ajustar antes de enviar ao aluno.
 
 O treino nasce da AVALIAÇÃO, não do treino anterior. Ordem de importância:
@@ -440,6 +448,7 @@ Regras:
 - Prefira exercícios da BIBLIOTECA DO PROFESSOR, escrevendo o nome exatamente como está lá (assim o vídeo do exercício aparece para o aluno). Só use um exercício fora da lista se nenhum da lista servir.
 - Tipos de série: "aquec" (aquecimento), "feeder" (preparatória, carga intermediária), "hard" (série válida pesada), "série" (série comum), "ativação", "cardio" (para cardio, "reps" é o tempo).
 - Cada exercício precisa de pelo menos 1 série.
+${REGRAS_GRUPO}
 - Modo semanal: "chave" é o dia da semana; inclua só os dias com treino. Modo cíclico: "chave" é a letra (A, B, C...), e "sequencia_ciclica" traz a ordem com os descansos ("rest").
 - "titulo" e "subtitulo" aparecem para o aluno: escreva como um personal anotaria à mão, curto e simples, com palavras do dia a dia. Nunca use travessão, hífen separando partes, dois pontos, barra, parênteses, aspas, emoji ou Iniciais Maiúsculas Em Tudo. Evite termos grandiosos ou de marketing ("otimizado", "estratégico", "definitivo", "jornada", "potencialize"). Não cite IA nem rascunho.
 - "observacao" dos exercícios e das séries é lida pelo aluno: dicas curtas e práticas. Nunca copie as observações privadas do professor para esses campos.
@@ -583,11 +592,38 @@ function planForAI(plan: { title: string; mode: string; structure: Record<string
     if (!list?.length) continue;
     dias[k] = {
       subtitulo: plan.subtitles?.[k],
-      exercicios: list.map((ex) => `${ex.name}: ` + (ex.sets ?? []).map((s: any) => `${s.type || 'série'} ${s.reps || ''}${s.weight ? ` (sugerido ${s.weight}kg)` : ''}`.trim()).join(', ')),
+      exercicios: list.map((ex) => `${ex.name}${ex.group ? ' [biset/triset]' : ''}: ` + (ex.sets ?? []).map((s: any) => `${s.type || 'série'} ${s.reps || ''}${s.weight ? ` (sugerido ${s.weight}kg)` : ''}`.trim()).join(', ')),
     };
   }
   return compact({ titulo: plan.title, modo: plan.mode, sequencia: plan.cycle_sequence, dias });
 }
+
+// "group" do editor → letra usada na conversa com a IA.
+function letraDoGrupo(lista: any[], i: number) {
+  if (!lista[i].group) return '';
+  const grupos = [...new Set(lista.map((ex) => ex.group).filter(Boolean))];
+  return String.fromCharCode(97 + grupos.indexOf(lista[i].group));
+}
+
+// Letra da IA → "group" do editor. Só vale para exercícios seguidos; letra em
+// um exercício sozinho é ignorada (não existe biset de um).
+function aplicarGrupos(exercicios: any[], letras: unknown[], chave: string) {
+  const letra = (i: number) => String(letras[i] ?? '').trim().toLowerCase();
+  for (let i = 0; i < exercicios.length;) {
+    let fim = i + 1;
+    if (letra(i)) while (fim < exercicios.length && letra(fim) === letra(i)) fim++;
+    for (let j = i; j < fim; j++) {
+      if (fim - i > 1) exercicios[j].group = `group-ia-${chave}-${i}`;
+      else delete exercicios[j].group;
+    }
+    i = fim;
+  }
+  return exercicios;
+}
+
+// Nome que junta dois exercícios ("Crucifixo + Face pull (biset)") fica fora da
+// biblioteca enviada: a IA copiaria o nome em vez de montar o biset.
+const ehNomeCombinado = (nome: string) => /\b(bi|tri|super)[\s-]?s[eé]t\b|\s\+\s/i.test(nome);
 
 // Caminho inverso de toPlan: o rascunho salvo volta para o formato da resposta,
 // para a IA copiar sem alterar o que o professor não pediu para mudar.
@@ -597,9 +633,10 @@ function planToRaw(p: any) {
     dias: Object.entries(p.structure ?? {}).filter(([, l]) => Array.isArray(l) && l.length).map(([chave, l]) => ({
       chave,
       subtitulo: p.subtitles?.[chave] ?? '',
-      exercicios: (l as any[]).map((ex) => ({
+      exercicios: (l as any[]).map((ex, i, lista) => ({
         nome: ex.name,
         observacao: ex.note ?? '',
+        grupo: letraDoGrupo(lista, i),
         series: (ex.sets ?? []).map((s: any) => ({
           tipo: s.type, reps: s.reps, carga_kg: s.weight ?? 0, descanso: s.rest ?? '', observacao: s.note ?? '',
         })),
@@ -687,7 +724,7 @@ async function gerarTreino(caller: Caller, body: { ajuste?: Ajuste; student_id?:
   });
 
   // Cache: mesmo pedido (mesmos dados + mesmas opções) devolve o mesmo treino.
-  const libNames = (lib ?? []).map((e) => e.name);
+  const libNames = (lib ?? []).map((e) => e.name).filter((n) => !ehNomeCombinado(n));
   const cacheKey = await sha256(JSON.stringify({ v: TREINO_VERSION, m: MODEL, pedido, libNames }));
   if (!body.force && !ajuste) {
     const { data: hit } = await sb.from('ai_cache').select('result').eq('cache_key', cacheKey).maybeSingle();
@@ -748,9 +785,8 @@ function toPlan(raw: any, modo: 'weekly' | 'cyclic', dias: number | undefined, l
 
   for (const dia of raw.dias ?? []) {
     if (!validKeys.includes(dia.chave)) continue;
-    const exercicios = (dia.exercicios ?? [])
-      .filter((ex: any) => ex.nome && ex.series?.length)
-      .map((ex: any) => ({
+    const validos = (dia.exercicios ?? []).filter((ex: any) => ex.nome && ex.series?.length);
+    const exercicios = aplicarGrupos(validos.map((ex: any) => ({
         name: String(ex.nome).trim(),
         video_url: videos.get(String(ex.nome).trim().toLowerCase()) ?? null,
         note: ex.observacao || null,
@@ -761,7 +797,7 @@ function toPlan(raw: any, modo: 'weekly' | 'cyclic', dias: number | undefined, l
           rest: s.descanso || null,
           note: s.observacao || null,
         })),
-      }));
+      })), validos.map((ex: any) => ex.grupo), dia.chave);
     // No cíclico, letra sem exercício viraria um treino vazio no editor.
     if (modo === 'cyclic' && !exercicios.length) continue;
     structure[dia.chave] = exercicios;

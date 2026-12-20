@@ -40,7 +40,7 @@ const createClient = () => ({
   },
 });
 const ctx = vm.createContext({ createClient, Anthropic: {}, Deno: { env: { get: () => '' } }, crypto, TextEncoder, console });
-vm.runInContext(js + '\nglobalThis.api = { historySummary, toPlan, planToRaw };', ctx);
+vm.runInContext(js + '\nglobalThis.api = { historySummary, toPlan, planToRaw, ehNomeCombinado };', ctx);
 const { historySummary, toPlan, planToRaw } = ctx.api;
 
 const log = (d, ex, tipo, n, w, r, plan) => ({ session_date: d, exercise_name: ex, set_type: tipo, set_number: n, weight: w, reps: r, duration_minutes: null, plan_id: plan });
@@ -78,6 +78,16 @@ const raw = {
 const plano = toPlan(raw, 'weekly', 3, []);
 eq('peso sugerido entra na série; zero e cardio ficam sem', plano.structure.Segunda[0].sets.map((s) => s.weight), [42.5, null, null]);
 eq('rascunho volta para a IA sem perder nada', planToRaw(plano).dias[0].exercicios[0].series[0], raw.dias[0].exercicios[0].series[0]);
+
+// === Biset/triset montados com o agrupamento do app ===
+const exIA = (nome, grupo) => ({ nome, grupo, observacao: '', series: [{ tipo: 'hard', reps: '10', carga_kg: 0, descanso: '', observacao: '' }] });
+const comGrupos = toPlan({ ...raw, dias: [{ chave: 'Segunda', subtitulo: '', exercicios: [
+  exIA('A', ''), exIA('B', 'a'), exIA('C', 'a'), exIA('D', 'b'), exIA('E', 'b'), exIA('F', 'b'), exIA('G', 'c'), exIA('H', ''), exIA('I', 'a'), exIA('J', 'A ')] }] }, 'weekly', 3, []);
+const g = comGrupos.structure.Segunda.map((e) => e.group ?? null);
+eq('biset, triset e segundo biset com a mesma letra ficam em grupos próprios',
+  [g[0], g[1] === g[2], g[3] === g[4] && g[4] === g[5], g[6], g[7], g[8] === g[9], new Set([g[1], g[3], g[8]]).size], [null, true, true, null, null, true, 3]);
+eq('grupo volta para a IA no ajuste do rascunho', planToRaw(comGrupos).dias[0].exercicios.map((e) => e.grupo).join(','), ',a,a,b,b,b,,,c,c');
+eq('nome combinado sai da biblioteca enviada', ['Crucifixo inverso + Face pull (biset)', 'Tri-set ombro', 'Supino Reto', 'Remada Baixa (Triângulo)'].map(ctx.api.ehNomeCombinado), [true, true, false, false]);
 
 // === treinos.html: texto do resultado ===
 const tr = read('treinos.html');
