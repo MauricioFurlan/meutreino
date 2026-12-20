@@ -160,5 +160,13 @@ const l1 = linha(null); fill(l1);
 const l2 = linha({ weight: '45', reps: '8' }); fill(l2);
 eq('sem treino anterior usa o peso sugerido; com registro, o registro vence', [l1.wi.value, l2.wi.value], ['40', '45']);
 
+// === Meta e última vez embaixo da série ===
+const partes = vm.runInNewContext(`const rowRef = (r) => r.ref;${fnFrom(idx, 'setHintParts')}; setHintParts`);
+const serieTela = (ref, { meta = '10-12', sug = '', copy } = {}) => ({ ref, dataset: copy ? { copyWeight: copy } : {}, classList: { contains: () => false },
+  querySelector: (s) => ({ '.reps-input': { dataset: { prescribed: meta } }, '.weight-input': { dataset: { suggested: sug } } }[s] ?? null) });
+eq('meta não esconde as repetições feitas na última vez', partes(serieTela({ weight: '42.5', reps: '11' }, { sug: '40' })), [['Meta', '10-12'], ['Última vez', '11 reps × 42.5 kg']]);
+eq('sem última vez mostra o peso da ficha', partes(serieTela(null, { sug: '40' })), [['Meta', '10-12'], ['Sugestão', '40 kg']]);
+eq('peso novo de hoje aparece junto com a última vez', partes(serieTela({ weight: '40', reps: '11' }, { copy: '45' })).map((p) => p[1]), ['10-12', '11 reps × 40 kg', '45 kg']);
+
 console.log(`\n${pass} passaram, ${fail} falharam`);
 process.exit(fail ? 1 : 0);

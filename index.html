@@ -287,13 +287,16 @@
        proprio — com 'auto' a linha sem botao dava coluna de 0px e
        desalinhava KG/REPS entre as series do mesmo exercicio. */
     .set-row.has-rest { grid-template-columns: auto 1fr 1fr 52px 40px; }
-    /* Próxima série a fazer no treino de hoje. A margem negativa compensa o
-       padding para o fundo sair das bordas sem desalinhar a grade. */
-    .set-row.next-set {
-      margin-left: -8px; margin-right: -8px; padding-left: 8px; padding-right: 8px;
-      border-radius: 8px; background: var(--bg-input);
-      box-shadow: inset 3px 0 0 var(--accent);
+    /* Meta da ficha e o que foi feito da última vez, embaixo dos campos. Fica
+       fora deles para o campo vazio parecer vazio, e continua na tela depois
+       que o aluno digita. */
+    .set-hint {
+      grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 0 12px;
+      margin-top: -4px; font-size: var(--fs-xs); line-height: 1.4; color: var(--text-muted);
     }
+    .set-hint:empty { display: none; }
+    .set-hint span { white-space: nowrap; }
+    .set-hint b { font-weight: 700; color: var(--text); }
     .set-label {
       font-size: var(--fs-sm);
       color: var(--text);
@@ -346,6 +349,16 @@
     .set-row input:focus { outline: none; border-color: var(--accent); }
     /* Treino do dia: placeholder de referência (peso/reps da semana passada) em destaque. */
     .today-tab .set-row input::placeholder { color: var(--accent); font-size: 15px; font-weight: 600; opacity: 0.85; }
+    /* Com a referência embaixo, o campo a preencher fica vazio de verdade. */
+    .today-tab .set-row.has-hint input::placeholder { color: transparent; opacity: 0; }
+    /* Série da vez: os campos que faltam acendem. O que já tem valor volta ao
+       normal (placeholder-shown só casa com campo vazio). */
+    .set-row.next-set input:placeholder-shown {
+      border-color: var(--accent); background: rgba(var(--accent-rgb), 0.12);
+      box-shadow: inset 0 0 0 1px var(--accent);
+    }
+    .set-row.next-set .set-hint { color: var(--text); }
+    .set-row.next-set .set-hint b { color: var(--accent); }
     .save-btn {
       width: 100%; padding: 12px; border: none; border-radius: 8px;
       background: var(--accent); color: var(--text-dark); font-weight: 700; font-size: var(--fs-lg);
@@ -1181,8 +1194,16 @@
     .exercise-card.focus-mode .set-list > .set-row.cardio-row:not(.set-header) {
       grid-template-areas: "label min min check" "rest min min check";
     }
-    .exercise-card.focus-mode .set-list > .set-row.next-set {
-      margin: 0; box-shadow: inset 0 0 0 2px var(--accent);
+    /* Com a linha de meta e última vez embaixo dos campos */
+    .exercise-card.focus-mode .set-list > .set-row.has-hint:not(.set-header) {
+      height: auto; grid-template-rows: 30px 30px auto;
+      grid-template-areas: "label reps kg check" "rest reps kg check" "hint hint hint hint";
+    }
+    .exercise-card.focus-mode .set-list > .set-row.cardio-row.has-hint:not(.set-header) {
+      grid-template-areas: "label min min check" "rest min min check" "hint hint hint hint";
+    }
+    .exercise-card.focus-mode .set-hint {
+      grid-area: hint; margin: 2px 0 0; justify-content: center; font-size: 0.9rem;
     }
     .exercise-card.focus-mode .set-row:not(.set-header) .set-label {
       grid-area: label; align-self: end; min-width: 0;
@@ -1799,7 +1820,11 @@ document.addEventListener('focusin', (e) => {
 });
 document.addEventListener('focusout', (e) => {
   const row = e.target.closest && e.target.closest('.set-row');
-  if (row && !(e.relatedTarget && row.contains(e.relatedTarget) && e.relatedTarget.tagName === 'INPUT')) showAutoReps(row);
+  if (row && !(e.relatedTarget && row.contains(e.relatedTarget) && e.relatedTarget.tagName === 'INPUT')) {
+    showAutoReps(row);
+    const card = row.closest('.exercise-card');
+    if (card) updateNextSet(card.dataset.day); // saiu da linha: o destaque pode andar
+  }
 });
 
 function applyMedal(row) {
@@ -2403,7 +2428,40 @@ function refreshWeightSuggestions(card) {
       wi.placeholder = wi.dataset.basePh;
       delete wi.dataset.basePh;
     }
+    renderSetHint(row, isDayToday(card.dataset.day));
   });
+}
+
+// === Meta e última vez embaixo da série ===
+// Só no treino de hoje: nos outros dias não há o que preencher e o placeholder
+// já mostra a referência. O peso sugerido aparece quando é diferente do da
+// última vez (digitado numa série anterior de hoje, ou vindo da ficha) porque
+// é ele que o toque na bolinha vai usar.
+function setHintParts(row) {
+  const ref = rowRef(row);
+  const campo = row.querySelector('.minutes-input') || row.querySelector('.reps-input');
+  const partes = [];
+  if (campo && campo.dataset.prescribed) partes.push(['Meta', campo.dataset.prescribed]);
+  if (row.classList.contains('cardio-row')) {
+    if (ref && ref.duration_minutes) partes.push(['Última vez', ref.duration_minutes + ' min']);
+    return partes;
+  }
+  const feito = ref ? [ref.reps && ref.reps + ' reps', ref.weight && ref.weight + ' kg'].filter(Boolean).join(' × ') : '';
+  if (feito) partes.push(['Última vez', feito]);
+  const wi = row.querySelector('.weight-input');
+  const peso = row.dataset.copyWeight || (!(ref && ref.weight) && wi && wi.dataset.suggested) || '';
+  if (peso && !(ref && Number(ref.weight) === Number(peso))) partes.push(['Sugestão', peso + ' kg']);
+  return partes;
+}
+
+function renderSetHint(row, hoje) {
+  const hint = row.querySelector('.set-hint');
+  if (!hint) return;
+  const partes = hoje ? setHintParts(row) : [];
+  hint.innerHTML = partes.map(([k, v]) => `<span>${k} <b>${esc(v)}</b></span>`).join('');
+  row.classList.toggle('has-hint', partes.length > 0);
+  // :placeholder-shown (destaque do campo vazio) não casa com placeholder ''.
+  if (hoje) row.querySelectorAll('input').forEach(i => { if (!i.placeholder) i.placeholder = ' '; });
 }
 
 // === Toque na bolinha: "fiz esta série" ===
@@ -2584,16 +2642,28 @@ function executionRows(day) {
   return out;
 }
 
+// Série com as repetições anotadas e o peso ainda por anotar: o salvamento
+// automático já a conta como feita, mas o destaque não pode sair dela com o
+// aluno no meio. Sem peso de referência (peso do corpo) só vale enquanto o
+// cursor está na linha.
+function faltaPeso(row) {
+  const wi = row.querySelector('.weight-input');
+  if (!wi || wi.value || !row.querySelector('.reps-input')?.value) return false;
+  return !!(row.dataset.copyWeight || rowRef(row)?.weight || wi.dataset.suggested)
+    || row.contains(document.activeElement);
+}
+
 // Destaca a série depois da última feita (e não a primeira vazia: uma série
 // pulada no começo prenderia o destaque lá em cima o treino inteiro).
 function updateNextSet(day) {
   updateWorkoutProgress();
   const rows = executionRows(day);
-  dayRows(day).forEach(r => r.classList.remove('next-set'));
-  if (!isDayToday(day)) return;
+  const hoje = isDayToday(day);
+  dayRows(day).forEach(r => { r.classList.remove('next-set'); renderSetHint(r, hoje); });
+  if (!hoje) return;
   let ultima = -1;
   rows.forEach((r, i) => { if (r.querySelector('.check-icon')?.classList.contains('done')) ultima = i; });
-  const prox = rows[ultima + 1];
+  const prox = ultima >= 0 && faltaPeso(rows[ultima]) ? rows[ultima] : rows[ultima + 1];
   if (prox) prox.classList.add('next-set');
 }
 
@@ -3881,6 +3951,7 @@ function renderExerciseCard(day, exIdx, ex) {
       }
     }
     html += checkHtml;
+    html += `<div class="set-hint"></div>`;
     html += `</div>`;
   });
   html += `</div>`; // .set-list
