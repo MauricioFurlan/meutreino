@@ -187,6 +187,16 @@
     }
     .ia-field textarea { min-height: 70px; resize: vertical; }
     .ia-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .ia-fontes { border: 0; margin: 0 0 14px; padding: 0; min-width: 0; }
+    .ia-fontes legend { font-size: var(--fs-xs); color: #999; font-weight: 600; margin-bottom: 6px; padding: 0; }
+    .ia-fonte {
+      display: flex; gap: 12px; align-items: flex-start; padding: 11px 12px; cursor: pointer;
+      background: #161b22; border: 1px solid #232a33; border-radius: 10px; margin-bottom: 6px;
+    }
+    .ia-fonte:has(input:checked) { border-color: #00d5ff; }
+    .ia-fonte input { width: 20px; height: 20px; flex: none; margin: 0; accent-color: #00d5ff; }
+    .ia-fonte strong { display: block; font-size: var(--fs-sm); color: #f0f0f0; }
+    .ia-fonte small { display: block; font-size: var(--fs-2xs); color: #999; line-height: 1.45; margin-top: 2px; }
     .ia-go {
       width: 100%; min-height: 48px; border: none; border-radius: 12px; background: #00d5ff;
       color: #000; font-weight: 700; font-size: var(--fs-md); cursor: pointer; margin-top: 4px;
@@ -396,7 +406,7 @@
     <div class="modal-content">
       <h3>Gerar rascunho com IA</h3>
       <div id="iaForm">
-        <div class="modal-sub">A IA usa o histórico de treinos, a última avaliação e a análise das fotos (se houver) para montar um rascunho. Ele é salvo como <strong>inativo</strong> para você revisar no editor antes de enviar.</div>
+        <div class="modal-sub">A IA monta um rascunho com o seu pedido e os dados que você marcar abaixo. Ele é salvo como <strong>inativo</strong> para você revisar no editor antes de enviar.</div>
         <div class="ia-field">
           <label for="iaObjetivo">Objetivo</label>
           <input type="text" id="iaObjetivo" placeholder="Ex.: hipertrofia com foco em membros inferiores">
@@ -429,6 +439,15 @@
           <label for="iaObs">Observações para a IA (opcional)</label>
           <textarea id="iaObs" placeholder="Ex.: academia sem leg press; evitar agachamento livre por enquanto"></textarea>
         </div>
+        <fieldset class="ia-fontes">
+          <legend>O que a IA pode usar</legend>
+          <label class="ia-fonte"><input type="checkbox" id="iaUsarAnamnese" checked>
+            <span><strong>Anamnese</strong><small>Avaliação, lesões, restrições, ergogênicos, sexo, idade e fotos. Desmarcada, a IA não sabe das lesões.</small></span></label>
+          <label class="ia-fonte"><input type="checkbox" id="iaUsarTreino">
+            <span><strong>Último treino</strong><small>Ficha atual e o que o aluno registrou. Serve para sugerir os pesos iniciais e variar os exercícios.</small></span></label>
+          <label class="ia-fonte"><input type="checkbox" id="iaUsarComentarios">
+            <span><strong>Comentários do aluno</strong><small>Notas e comentários deixados no fim dos treinos.</small></span></label>
+        </fieldset>
         <button class="ia-go" id="iaGoBtn" onclick="gerarComIA(false)">Gerar rascunho</button>
         <div class="ia-status" id="iaStatus"></div>
         <button class="modal-close" id="iaCancelBtn" onclick="closeIA()">Cancelar</button>
@@ -1023,10 +1042,15 @@ async function gerarComIA(outraVersao) {
     dias: parseInt(document.getElementById('iaDias').value, 10),
     duracao_min: dur ? parseInt(dur, 10) : undefined,
     observacoes: document.getElementById('iaObs').value.trim() || undefined,
+    usar: {
+      anamnese: document.getElementById('iaUsarAnamnese').checked,
+      treino_anterior: document.getElementById('iaUsarTreino').checked,
+      comentarios: document.getElementById('iaUsarComentarios').checked,
+    },
   };
 
   try {
-    setIABusy(true, 'Lendo o histórico e a avaliação do aluno...');
+    setIABusy(true, 'Montando o treino... (até 1 minuto)');
     let res = await invokeIA({ action: 'gerar_treino', ...target, opcoes, force: !!outraVersao });
 
     // A avaliação mais recente tem fotos ainda sem análise: analisa primeiro.

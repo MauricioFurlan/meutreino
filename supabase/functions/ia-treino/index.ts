@@ -14,6 +14,8 @@
 //       rascunho inativo e abrir no editor. Mesmo pedido = cache (ai_cache).
 //       Se a avaliação mais recente tem fotos sem análise, devolve
 //       { precisa_analise: assessment_id } e o front chama analisar_fotos antes.
+//       opcoes.usar: { anamnese, treino_anterior, comentarios }: o que o
+//       professor marcou para a IA considerar. O desmarcado nem é enviado.
 //       ajuste: { treino, pedidos:[...] }: em vez de montar do zero, altera o
 //       rascunho recebido conforme o último pedido do professor (os anteriores
 //       vão junto para não serem desfeitos). Cada ajuste conta na cota.
@@ -38,7 +40,7 @@ const MODEL = 'claude-opus-5-5';
 // Mudou o texto de um prompt ou o formato da resposta? Suba a versão: isso
 // invalida o cache das respostas antigas.
 const PROMPT_VERSION = 'v1'; // análise das fotos
-const TREINO_VERSION = 'v6'; // treino: separada para não invalidar as análises já feitas
+const TREINO_VERSION = 'v7'; // treino: separada para não invalidar as análises já feitas
 // Chamadas reais à IA por professor por mês (cache não conta). Owner não tem limite.
 const MONTHLY_LIMIT = 60;
 const HISTORY_DAYS = 84; // 12 semanas de histórico
@@ -443,6 +445,12 @@ O treino nasce da AVALIAÇÃO, não do treino anterior. Ordem de importância:
 2. Avaliação física e saúde (lesões, restrições, medicamentos, recursos ergogênicos), sexo, idade e a análise do físico pelas fotos: definem a divisão, a ênfase de cada dia, a escolha dos exercícios e o volume por grupo muscular.
 3. Histórico de execução, notas e comentários do aluno: servem para CALIBRAR (volume que ele aguenta, frequência real, cargas, o que dói, o que não funciona), nunca como molde do treino novo.
 
+Fontes escolhidas pelo professor ("fontes"):
+- Ele marca o que você pode usar: anamnese (avaliação, saúde, sexo, idade e fotos), treino anterior (ficha e histórico de execução) e comentários (notas e relatos do aluno). Fonte "desligada" não veio nos dados de propósito: ignore as regras abaixo que dependem dela e não faça suposições sobre o que ela diria.
+- Anamnese desligada: monte pelo pedido do professor e avise em "conferir" que lesões e restrições não foram consideradas.
+- Treino anterior desligado: "progresso" vai vazio. Sem cargas de referência, "carga_kg" é 0, a não ser que o professor tenha dado os pesos.
+- Comentários desligados: "feedback_aluno" vai vazio.
+
 Regras:
 - Respeite lesões e restrições. Na dúvida, escolha a variação mais segura e explique na justificativa.
 - Considere o sexo e a idade para calibrar volume, intervalos, faixas de repetições e cargas iniciais. A ênfase muscular vem do objetivo, da avaliação e do pedido do professor: não presuma preferências pelo sexo (mulher não significa treino só de glúteo, nem carga leve).
@@ -475,7 +483,27 @@ ${REGRAS_GRUPO}
 - Quando vier um RASCUNHO ATUAL com um pedido de ajuste, devolva o treino completo já alterado. Mude só o que o pedido exige e mantenha o resto exatamente igual (exercícios, ordem, séries, cargas, descansos, observações). Não desfaça os ajustes anteriores. O pedido do professor vale mais que as suas escolhas; se ele entrar em conflito com uma lesão ou restrição, atenda da forma mais segura e avise em "ajustes".
 - Português do Brasil.`;
 
-type Opcoes = { objetivo?: string; modo?: 'weekly' | 'cyclic'; dias?: number; duracao_min?: number; observacoes?: string };
+type Opcoes = { objetivo?: string; modo?: 'weekly' | 'cyclic'; dias?: number; duracao_min?: number; observacoes?: string; usar?: Partial<Fontes> };
+type Fontes = { anamnese: boolean; treino_anterior: boolean; comentarios: boolean };
+
+// Padrão igual ao da tela: só a anamnese.
+function lerFontes(usar?: Partial<Fontes>): Fontes {
+  return {
+    anamnese: usar?.anamnese !== false,
+    treino_anterior: usar?.treino_anterior === true,
+    comentarios: usar?.comentarios === true,
+  };
+}
+
+// Separa o resumo do histórico pelas fontes marcadas.
+function filtrarHistorico(h: any, f: Fontes) {
+  if (!h) return {};
+  const { notas_do_aluno_0_a_5, comentarios_do_aluno, ...execucao } = h;
+  return {
+    ...(f.treino_anterior ? { historico: execucao } : {}),
+    ...(f.comentarios ? { feedback_do_aluno: { notas_do_aluno_0_a_5, comentarios_do_aluno } } : {}),
+  };
+}
 
 type LogRow = { session_date: string; exercise_name: string; set_type: string | null; set_number: number; weight: number | null; reps: number | null; duration_minutes: number | null; plan_id: string | null };
 
@@ -695,11 +723,13 @@ async function gerarTreino(caller: Caller, body: { ajuste?: Ajuste; student_id?:
     if (JSON.stringify(ajuste.treino).length > MAX_FICHA_CHARS) throw new HttpError(400, 'Rascunho grande demais para ajustar com a IA. Use o editor.');
   }
 
+  const fontes = lerFontes(op.usar);
+
   // Avaliação mais recente.
   let aQ = sb.from('assessments').select('id, assessment_date, data, ai_analise')
     .order('assessment_date', { ascending: false }).order('created_at', { ascending: false }).limit(1);
   aQ = studentId ? aQ.eq('student_id', studentId) : aQ.eq('invite_id', inviteId);
-  const { data: aRows } = await aQ;
+  const { data: aRows } = fontes.anamnese ? await aQ : { data: null };
   const avaliacao = aRows?.[0] ?? null;
 
   // Fotos sem análise na avaliação mais recente: o front analisa primeiro
@@ -715,21 +745,27 @@ async function gerarTreino(caller: Caller, body: { ajuste?: Ajuste; student_id?:
   let anQ = sb.from('assessments').select('assessment_date, ai_analise').not('ai_analise', 'is', null)
     .order('assessment_date', { ascending: false }).limit(1);
   anQ = studentId ? anQ.eq('student_id', studentId) : anQ.eq('invite_id', inviteId);
-  const { data: anRows } = await anQ;
+  const { data: anRows } = fontes.anamnese ? await anQ : { data: null };
   const analise = anRows?.[0] ?? null;
 
   let planQ = sb.from('workout_plans').select('title, mode, structure, subtitles, cycle_sequence')
     .eq('is_active', true).limit(1);
   planQ = studentId ? planQ.eq('student_id', studentId) : planQ.eq('invite_id', inviteId);
-  const { data: planRows } = await planQ;
+  const { data: planRows } = fontes.treino_anterior ? await planQ : { data: null };
 
   const { data: lib } = await sb.from('exercise_library').select('name, name_lower, video_url')
     .eq('coach_id', caller.id).order('name_lower', { ascending: true });
 
-  const pessoa = await personInfo(studentId, inviteId);
-  const historico = studentId ? await historySummary(studentId) : null;
+  const pessoa = fontes.anamnese ? await personInfo(studentId, inviteId) : null;
+  const historico = studentId && (fontes.treino_anterior || fontes.comentarios) ? await historySummary(studentId) : null;
+  const estado = (ligada: boolean) => (ligada ? 'ligada' : 'desligada');
 
   const pedido = compact({
+    fontes: {
+      anamnese: estado(fontes.anamnese),
+      treino_anterior: estado(fontes.treino_anterior),
+      comentarios: estado(fontes.comentarios),
+    },
     aluno: pessoa,
     pedido_do_professor: {
       objetivo: op.objetivo || (avaliacao?.data as any)?.objetivo,
@@ -738,11 +774,13 @@ async function gerarTreino(caller: Caller, body: { ajuste?: Ajuste; student_id?:
       duracao_por_sessao_min: op.duracao_min,
       observacoes: op.observacoes,
     },
-    avaliacao_mais_recente: avaliacao
-      ? { data: avaliacao.assessment_date, ...(assessmentForAI(avaliacao.data, true) as object) }
-      : 'sem avaliação',
-    analise_do_fisico: analise ? { data: analise.assessment_date, ...analise.ai_analise } : 'sem análise de fotos',
-    historico: historico ?? 'aluno ainda sem histórico de treinos',
+    ...(fontes.anamnese ? {
+      avaliacao_mais_recente: avaliacao
+        ? { data: avaliacao.assessment_date, ...(assessmentForAI(avaliacao.data, true) as object) }
+        : 'sem avaliação',
+      analise_do_fisico: analise ? { data: analise.assessment_date, ...analise.ai_analise } : 'sem análise de fotos',
+    } : {}),
+    ...filtrarHistorico(historico, fontes),
     // Vai só para a IA saber o que NÃO repetir: o treino novo nasce da avaliação.
     treino_anterior: planForAI(planRows?.[0] ?? null),
   });

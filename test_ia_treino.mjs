@@ -40,7 +40,7 @@ const createClient = () => ({
   },
 });
 const ctx = vm.createContext({ createClient, Anthropic: {}, Deno: { env: { get: () => '' } }, crypto, TextEncoder, console, structuredClone });
-vm.runInContext(js + '\nglobalThis.api = { historySummary, toPlan, planToRaw, ehNomeCombinado, fichaParaIA, aplicarAjusteFicha };', ctx);
+vm.runInContext(js + '\nglobalThis.api = { historySummary, toPlan, planToRaw, ehNomeCombinado, fichaParaIA, aplicarAjusteFicha, lerFontes, filtrarHistorico, assessmentForAI };', ctx);
 const { historySummary, toPlan, planToRaw } = ctx.api;
 
 const log = (d, ex, tipo, n, w, r, plan) => ({ session_date: d, exercise_name: ex, set_type: tipo, set_number: n, weight: w, reps: r, duration_minutes: null, plan_id: plan });
@@ -88,6 +88,17 @@ eq('biset, triset e segundo biset com a mesma letra ficam em grupos próprios',
   [g[0], g[1] === g[2], g[3] === g[4] && g[4] === g[5], g[6], g[7], g[8] === g[9], new Set([g[1], g[3], g[8]]).size], [null, true, true, null, null, true, 3]);
 eq('grupo volta para a IA no ajuste do rascunho', planToRaw(comGrupos).dias[0].exercicios.map((e) => e.grupo).join(','), ',a,a,b,b,b,,,c,c');
 eq('nome combinado sai da biblioteca enviada', ['Crucifixo inverso + Face pull (biset)', 'Tri-set ombro', 'Supino Reto', 'Remada Baixa (Triângulo)'].map(ctx.api.ehNomeCombinado), [true, true, false, false]);
+
+// === O que a IA pode usar ===
+const { lerFontes, filtrarHistorico, assessmentForAI } = ctx.api;
+eq('padrão: só a anamnese ligada', [lerFontes(), lerFontes({})].map((f) => Object.values(f)), [[true, false, false], [true, false, false]]);
+const chavesH = (usar) => { const r = filtrarHistorico(h, lerFontes(usar)); return [Object.keys(r), /Ombro doeu|média 3/.test(JSON.stringify(r)), /Supino/.test(JSON.stringify(r.historico ?? {}))]; };
+eq('tudo desligado não envia nada do histórico', chavesH({}), [[], false, false]);
+eq('só o treino: sem notas nem comentários', chavesH({ treino_anterior: true }), [['historico'], false, true]);
+eq('só os comentários: sem séries executadas', chavesH({ comentarios: true }), [['feedback_do_aluno'], true, false]);
+eq('fonte desligada nem é consultada no banco', ['aQ', 'anQ', 'planQ'].map((q) => new RegExp(`= fontes\\.\\w+ \\? await ${q} :`).test(ts)), [true, true, true]);
+const av = { saude: { lesoes: 'ombro', ergogenicos: 'Sim', ergogenicos_quais: 'x' }, observacoes: 'privada' };
+eq('ergogênico vai para o treino, mas não para a análise que o aluno lê', [assessmentForAI(av, true), assessmentForAI(av, false)], [av, { saude: { lesoes: 'ombro' } }]);
 
 // === Ajuste da ficha aberta no editor ===
 const { fichaParaIA, aplicarAjusteFicha } = ctx.api;
