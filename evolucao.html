@@ -142,6 +142,10 @@
       text-align: center; padding: 20px; color: var(--text-dim);
       font-size: var(--fs-md); font-style: italic;
     }
+    .coment { padding: 10px 0; border-top: 1px solid var(--border); }
+    .coment:first-of-type { border-top: none; padding-top: 2px; }
+    .coment-head { font-size: var(--fs-xs); color: var(--text-muted2); margin-bottom: 3px; }
+    .coment-text { font-size: var(--fs-sm); color: var(--text); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
     .hint { font-size: var(--fs-2xs); color: var(--text-muted3); margin-top: 6px; }
     .hint.center { text-align: center; }
     .hint.warn { color: var(--accent); }
@@ -274,7 +278,7 @@ async function fetchLogs(startStr, endStr) {
 // explícito o Postgres compara no fuso do servidor (UTC), deslocando a janela.
 async function fetchSessions(startStr, endStr) {
   const { data, error } = await _sb.from('workout_sessions')
-    .select('started_at, duration_seconds')
+    .select('started_at, duration_seconds, rating, feedback_text')
     .eq('student_id', studentId)
     .gte('started_at', startStr + 'T00:00:00' + TZ)
     .lte('started_at', endStr + 'T23:59:59' + TZ)
@@ -282,6 +286,19 @@ async function fetchSessions(startStr, endStr) {
     .order('started_at', { ascending: true });
   if (error) throw error;
   return data || [];
+}
+
+// Nota e comentário que o aluno deixa ao encerrar o treino, do mais recente
+// para o mais antigo. Vazio quando não há nenhum no período.
+function comentariosCard(sessions) {
+  const itens = sessions.filter(s => s.rating != null || (s.feedback_text || '').trim()).reverse();
+  if (itens.length === 0) return '';
+  return `<div class="resume-card"><h3>${coachView ? 'Comentários do aluno' : 'Seus comentários'}</h3>` + itens.map(s => {
+    const dia = new Date(s.started_at).toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' });
+    const texto = (s.feedback_text || '').trim();
+    return `<div class="coment"><div class="coment-head">${dia}${s.rating != null ? ` · nota ${s.rating} de 5` : ''}</div>` +
+      (texto ? `<div class="coment-text">${esc(texto)}</div>` : '') + `</div>`;
+  }).join('') + `</div>`;
 }
 
 const cmp = (atual, anterior) => {
@@ -568,6 +585,8 @@ async function loadWeekly() {
       html += `</div>`;
     }
 
+    html += comentariosCard(sessions);
+
     // Comparativo com a semana anterior
     const prevVolume = hardVolume(prevLogs);
     const prevAttended = new Set(prevLogs.map(r => r.session_date)).size;
@@ -759,6 +778,8 @@ async function loadMonthly() {
       html += statRow('Melhor faixa', `Dias ${(bw - 1) * 7 + 1}-${Math.min(bw * 7, diasNoMes)} (${Math.round(bestWeek[1]).toLocaleString('pt-BR')} kg)`);
     }
     html += '</div>';
+
+    html += comentariosCard(sessions);
 
     // Comparativo com o mês anterior
     const prevVolume = hardVolume(prevLogs);

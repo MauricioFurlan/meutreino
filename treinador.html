@@ -181,6 +181,7 @@
       border-radius: 6px; cursor: pointer;
     }
     .relato-link:active { opacity: 0.7; }
+    .relatos-inline { border-top: 1px solid #232a33; margin-top: 6px; }
     .relato-item { padding: 10px 0; border-bottom: 1px solid #232a33; }
     .relato-item:last-child { border-bottom: none; }
     .relato-item-head { font-size: var(--fs-2xs); color: #888; margin-bottom: 4px; }
@@ -1289,29 +1290,35 @@ function buildPerceptionCard(sessionsData, scope) {
     html += `<div class="stat-row"><span class="stat-label">Nota média</span><span class="stat-value ${cls}">${media.toFixed(1)} / 5 · ${rated.length} treino${rated.length !== 1 ? 's' : ''}</span></div>`;
   }
   if (relatos.length > 0) {
-    html += `<div class="stat-row"><span class="stat-label">Relatos</span><span class="stat-value">${relatos.length} · <button class="relato-link" onclick="openRelatosModal('${scope}')">ver todos</button></span></div>`;
+    // Na semana cabem todos no próprio card; atrás de um botão ninguém via.
+    if (scope === 'weekly') html += `<div class="relatos-inline">${relatosHtml(relatos)}</div>`;
+    else html += `<div class="stat-row"><span class="stat-label">Comentários</span><span class="stat-value">${relatos.length} · <button class="relato-link" onclick="openRelatosModal('${scope}')">ver todos</button></span></div>`;
   }
   html += `</div>`;
   return { html, relatos };
 }
 
+function relatosHtml(list) {
+  return list.map(r => {
+    const d = new Date(r.date + 'T12:00:00');
+    const dLabel = d.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' });
+    const nota = r.rating !== null ? ` · nota ${r.rating} de 5` : '';
+    return `<div class="relato-item">` +
+      `<div class="relato-item-head">${dLabel}${nota}</div>` +
+      `<div class="relato-item-text">${esc(r.text)}</div>` +
+    `</div>`;
+  }).join('');
+}
+
 function openRelatosModal(scope) {
   const list = scope === 'monthly' ? monthlyRelatos : weeklyRelatos;
   document.getElementById('relatosModalTitle').textContent =
-    scope === 'monthly' ? 'Relatos do mês' : 'Relatos da semana';
+    scope === 'monthly' ? 'Comentários do mês' : 'Comentários da semana';
   const body = document.getElementById('relatosModalBody');
   if (!list.length) {
-    body.innerHTML = '<div class="no-data">Nenhum relato no período.</div>';
+    body.innerHTML = '<div class="no-data">Nenhum comentário no período.</div>';
   } else {
-    body.innerHTML = list.map(r => {
-      const d = new Date(r.date + 'T12:00:00');
-      const dLabel = d.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' });
-      const nota = r.rating !== null ? ` · ${r.rating}/5` : '';
-      return `<div class="relato-item">` +
-        `<div class="relato-item-head">${dLabel}${nota}</div>` +
-        `<div class="relato-item-text">${esc(r.text)}</div>` +
-      `</div>`;
-    }).join('');
+    body.innerHTML = relatosHtml(list);
   }
   document.getElementById('relatosModal').classList.add('show');
 }
