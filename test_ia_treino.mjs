@@ -39,8 +39,8 @@ const createClient = () => ({
     return q;
   },
 });
-const ctx = vm.createContext({ createClient, Anthropic: {}, Deno: { env: { get: () => '' } }, crypto, TextEncoder, console });
-vm.runInContext(js + '\nglobalThis.api = { historySummary, toPlan, planToRaw, ehNomeCombinado };', ctx);
+const ctx = vm.createContext({ createClient, Anthropic: {}, Deno: { env: { get: () => '' } }, crypto, TextEncoder, console, structuredClone });
+vm.runInContext(js + '\nglobalThis.api = { historySummary, toPlan, planToRaw, ehNomeCombinado, fichaParaIA, aplicarAjusteFicha };', ctx);
 const { historySummary, toPlan, planToRaw } = ctx.api;
 
 const log = (d, ex, tipo, n, w, r, plan) => ({ session_date: d, exercise_name: ex, set_type: tipo, set_number: n, weight: w, reps: r, duration_minutes: null, plan_id: plan });
@@ -88,6 +88,40 @@ eq('biset, triset e segundo biset com a mesma letra ficam em grupos próprios',
   [g[0], g[1] === g[2], g[3] === g[4] && g[4] === g[5], g[6], g[7], g[8] === g[9], new Set([g[1], g[3], g[8]]).size], [null, true, true, null, null, true, 3]);
 eq('grupo volta para a IA no ajuste do rascunho', planToRaw(comGrupos).dias[0].exercicios.map((e) => e.grupo).join(','), ',a,a,b,b,b,,,c,c');
 eq('nome combinado sai da biblioteca enviada', ['Crucifixo inverso + Face pull (biset)', 'Tri-set ombro', 'Supino Reto', 'Remada Baixa (Triângulo)'].map(ctx.api.ehNomeCombinado), [true, true, false, false]);
+
+// === Ajuste da ficha aberta no editor ===
+const { fichaParaIA, aplicarAjusteFicha } = ctx.api;
+const exF = (name, extra) => ({ name, video_url: 'v-' + name, note: 'n', sets: [{ type: 'drop', reps: '8+8', weight: 20, rest: '90s', note: 'x' }], ...extra });
+const ficha = { title: 'T', mode: 'weekly', subtitles: { Segunda: 'Peito', Terça: 'Costas' }, cycle_sequence: null,
+  structure: { Segunda: [exF('Supino'), exF('Crucifixo', { group: 'g1' }), exF('Flexão', { group: 'g1' })], Terça: [exF('Remada')], Quarta: [] } };
+const original = JSON.stringify(ficha);
+eq('ficha vai para a IA com id e grupo', fichaParaIA(ficha).dias[0].exercicios.map((e) => e.id + e.grupo), ['Segunda-1', 'Segunda-2a', 'Segunda-3a']);
+const fica = (id, grupo = '') => ({ id, alterado: false, nome: '', observacao: '', grupo, series: [] });
+const serie = { tipo: 'hard', reps: '10', carga_kg: 30, descanso: '60s', observacao: '' };
+const aj = (dias, extra) => ({ titulo: '', dias, sequencia_ciclica: [], ...extra });
+const r1 = aplicarAjusteFicha(ficha, aj([{ chave: 'Segunda', subtitulo: 'Peito', exercicios: [
+  { id: 'Segunda-1', alterado: true, nome: 'Leg Press', observacao: '', grupo: '', series: [serie] },
+  { id: 'Segunda-2', alterado: true, nome: 'Crucifixo', observacao: '', grupo: 'a', series: [serie, serie] }, fica('Segunda-3', 'a')] }]),
+  [{ name_lower: 'leg press', video_url: 'lib' }]);
+eq('dia não citado fica idêntico, com tipo livre e vídeo', r1.structure.Terça, ficha.structure.Terça);
+eq('troca usa vídeo da biblioteca; mesmo nome mantém o vídeo da ficha', r1.structure.Segunda.map((e) => e.video_url), ['lib', 'v-Crucifixo', 'v-Flexão']);
+eq('exercício não alterado é copiado do original', r1.structure.Segunda[2].sets, ficha.structure.Segunda[2].sets);
+eq('biset continua junto', !!r1.structure.Segunda[1].group && r1.structure.Segunda[1].group === r1.structure.Segunda[2].group, true);
+eq('ficha original não é modificada', JSON.stringify(ficha), original);
+eq('ajuste sem mudança devolve a ficha igual, na mesma ordem de campos (o editor compara)', JSON.stringify(aplicarAjusteFicha(
+  { title: 'T', mode: 'weekly', structure: ficha.structure, subtitles: ficha.subtitles, cycle_sequence: null }, aj([]), [])),
+  JSON.stringify({ title: 'T', mode: 'weekly', structure: ficha.structure, subtitles: ficha.subtitles, cycle_sequence: null }));
+const falha = (dias) => { try { aplicarAjusteFicha(ficha, aj(dias), []); return 'ok'; } catch (e) { return e.status; } };
+eq('id desconhecido, dia inválido e exercício sem série não passam em silêncio', [
+  falha([{ chave: 'Segunda', subtitulo: '', exercicios: [fica('Segunda-9')] }]),
+  falha([{ chave: 'A', subtitulo: '', exercicios: [fica('Segunda-1')] }]),
+  falha([{ chave: 'Segunda', subtitulo: '', exercicios: [{ ...fica(''), alterado: true, nome: 'X' }] }]),
+], [502, 502, 502]);
+eq('ajuste não pode esvaziar o treino', falha([{ chave: 'Segunda', subtitulo: '', exercicios: [] }, { chave: 'Terça', subtitulo: '', exercicios: [] }]), 422);
+const cic = { title: 'C', mode: 'cyclic', subtitles: { B: 'x' }, cycle_sequence: ['A', 'B', 'rest'], structure: { A: [exF('Supino')], B: [exF('Remada')] } };
+const r2 = aplicarAjusteFicha(cic, aj([{ chave: 'B', subtitulo: '', exercicios: [] }]), []);
+eq('cíclico: treino removido sai da ficha e da sequência', [Object.keys(r2.structure), r2.cycle_sequence, r2.subtitles], [['A'], ['A', 'rest'], {}]);
+eq('pedido fora do escopo recebe texto fixo', /raw\.fora_do_escopo\) throw new HttpError\(422, MSG_FORA_DO_ESCOPO\)/.test(ts), true);
 
 // === treinos.html: texto do resultado ===
 const tr = read('treinos.html');

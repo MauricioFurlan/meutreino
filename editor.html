@@ -370,6 +370,31 @@
     @keyframes spin { to { transform: rotate(360deg); } }
     .loading-text { color: #999; font-size: var(--fs-base); font-weight: 500; letter-spacing: 0.5px; }
 
+    /* Ajustar este treino com IA */
+    .ia-section { padding: 0 12px 12px; }
+    .ia-section[hidden] { display: none; }
+    .ia-card { background: #101419; border: 1px solid #232a33; border-radius: 12px; padding: 14px; }
+    .ia-card textarea {
+      display: block; width: 100%; min-height: 76px; margin: 10px 0; padding: 11px 12px; resize: vertical;
+      background: #0c1015; border: 1px solid #232a33; border-radius: 8px;
+      color: #fff; font: inherit; font-size: 16px; line-height: 1.45; box-sizing: border-box;
+    }
+    .ia-card textarea:focus { outline: none; border-color: #00d5ff; }
+    .ia-btn {
+      width: 100%; min-height: 46px; border: 1px solid #00d5ff; border-radius: 10px; background: none;
+      color: #00d5ff; font-size: var(--fs-base); font-weight: 700; cursor: pointer;
+    }
+    .ia-btn:active { opacity: 0.6; }
+    .ia-result { margin-top: 14px; border-top: 1px solid #232a33; padding-top: 12px; }
+    .ia-result h4 { font-size: var(--fs-sm); color: #00d5ff; margin: 0 0 6px; }
+    .ia-result ul { margin: 0 0 12px; padding-left: 18px; }
+    .ia-result li { font-size: var(--fs-sm); color: #ccc; line-height: 1.5; margin-bottom: 4px; }
+    .ia-result p { font-size: var(--fs-sm); color: #bbb; line-height: 1.5; margin: 0 0 12px; }
+    .ia-undo {
+      min-height: 44px; padding: 0 16px; border: 1px solid #39424d; border-radius: 10px; background: none;
+      color: #ccc; font-size: var(--fs-sm); font-weight: 600; cursor: pointer;
+    }
+
     /* Modo cíclico */
     .mode-section { padding: 0 12px 12px; }
     .mode-card {
@@ -484,7 +509,7 @@
         --fs-2xl: 1.3rem;
         --fs-3xl: 1.5rem;
       }
-      .header, .title-section, .dates-row, .options-row, .mode-section,
+      .header, .title-section, .dates-row, .options-row, .mode-section, .ia-section,
       #daysContainer, .save-bar {
         max-width: 960px;
         margin-left: auto;
@@ -501,7 +526,7 @@
 <body>
   <div class="loading-overlay" id="loadingOverlay">
     <div class="loading-spinner"></div>
-    <div class="loading-text">Carregando...</div>
+    <div class="loading-text" id="loadingText">Carregando...</div>
   </div>
 
   <div class="header">
@@ -557,6 +582,17 @@
           <div class="seq-add-btns" id="seqAddBtns"></div>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- Ajuste com IA: só aparece quando o treino já existe -->
+  <div class="ia-section" id="iaSection" hidden>
+    <div class="ia-card">
+      <label class="opt-title" for="iaPedido">Ajustar este treino com IA</label>
+      <div class="opt-sub">A IA olha só para este treino e muda apenas o que você pedir. Nada muda para o aluno até você salvar.</div>
+      <textarea id="iaPedido" maxlength="1000" placeholder="Ex.: troque o agachamento livre por leg press e faça rosca direta com tríceps corda em biset"></textarea>
+      <button type="button" class="ia-btn" onclick="ajustarFichaComIA()">Ajustar treino</button>
+      <div class="ia-result" id="iaResult" role="status" hidden></div>
     </div>
   </div>
 
@@ -630,7 +666,10 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="auth-guard.js"></script>
 <script>
-function showLoading() { document.getElementById('loadingOverlay').classList.remove('hidden'); }
+function showLoading(text) {
+  document.getElementById('loadingText').textContent = text || 'Carregando...';
+  document.getElementById('loadingOverlay').classList.remove('hidden');
+}
 function hideLoading() { document.getElementById('loadingOverlay').classList.add('hidden'); }
 
 const DAYS = ['Segunda','Terça','Quarta','Quinta','Sexta','Sábado','Domingo'];
@@ -1609,6 +1648,7 @@ async function savePlan() {
       // Passa para modo edição: salvar de novo não duplica o treino
       if (data && data.id) {
         planId = data.id;
+        document.getElementById('iaSection').hidden = false;
         document.getElementById('heading').textContent = 'Editar Treino';
         history.replaceState(null, '', 'editor.html?plan=' + encodeURIComponent(planId));
       }
@@ -1643,6 +1683,116 @@ async function savePlan() {
     btn.textContent = 'Salvar Treino';
     btn.disabled = false;
   }
+}
+
+// =====================================================================
+// Ajustar este treino com IA (Edge Function ia-treino, ação ajustar_ficha)
+// Vai para a IA o que está NA TELA, inclusive o que ainda não foi salvo, e o
+// resultado volta para a tela. Nada é gravado aqui: quem está treinando só vê
+// a mudança quando o professor toca em Salvar.
+// =====================================================================
+let iaAntes = null;  // ficha de antes do último ajuste (botão Desfazer)
+let iaDepois = null; // ficha logo depois dele, para saber se houve edição manual
+
+function lerFicha() {
+  return {
+    title: document.getElementById('planTitle').value.trim(),
+    mode: currentMode,
+    structure: collectStructure(),
+    subtitles: collectSubtitles(),
+    cycle_sequence: currentMode === 'cyclic' ? [...cycleSequence] : null
+  };
+}
+
+function aplicarFicha(f) {
+  // Mantém abertos os dias que o professor estava vendo e abre os que mudaram.
+  const antes = {};
+  document.querySelectorAll('.day-accordion').forEach(acc => {
+    const dia = acc.querySelector('.day-body').id.replace('body-', '');
+    antes[dia] = { aberto: acc.classList.contains('open'), json: JSON.stringify(readDay(dia)) };
+  });
+  document.getElementById('planTitle').value = f.title || '';
+  if (currentMode === 'cyclic') {
+    cycleLetters = Object.keys(f.structure).sort();
+    cycleSequence = [...(f.cycle_sequence || [])];
+    renderSequence();
+  }
+  renderEditor(JSON.parse(JSON.stringify(f.structure)), f.subtitles);
+  document.querySelectorAll('.day-accordion').forEach(acc => {
+    const dia = acc.querySelector('.day-body').id.replace('body-', '');
+    const a = antes[dia];
+    acc.classList.toggle('open', !a || a.aberto || a.json !== JSON.stringify(readDay(dia)));
+  });
+}
+
+async function ajustarFichaComIA() {
+  const campo = document.getElementById('iaPedido');
+  const pedido = campo.value.trim();
+  if (!pedido) { showToast('Escreva o que você quer mudar no treino.', true); campo.focus(); return; }
+  const antes = lerFicha();
+  if (countExercises(antes.structure) === 0) { showToast('Adicione pelo menos um exercício.', true); return; }
+
+  // A tela fica coberta até a resposta: uma edição feita nesse meio-tempo
+  // seria perdida quando o resultado entrasse no editor.
+  campo.blur();
+  showLoading('Ajustando o treino... (até 1 minuto)');
+  try {
+    const { data, error } = await _sb.functions.invoke('ia-treino', {
+      body: Object.assign({ action: 'ajustar_ficha', ficha: antes, pedido },
+        studentId ? { student_id: studentId } : { invite_id: inviteId })
+    });
+    if (error) {
+      let msg = error.message;
+      try { msg = (await error.context.json()).error || msg; } catch (e) { /* resposta sem JSON */ }
+      throw new Error(msg);
+    }
+    if (!data || !data.ficha) throw new Error('A IA não devolveu o treino ajustado.');
+
+    const mudou = JSON.stringify(data.ficha) !== JSON.stringify(antes);
+    if (mudou) {
+      aplicarFicha(data.ficha);
+      iaAntes = antes;
+      iaDepois = JSON.stringify(lerFicha());
+      campo.value = '';
+    }
+    mostrarResultadoIA(data, mudou);
+  } catch (e) {
+    // O pedido continua escrito no campo para o professor corrigir ou repetir.
+    mostrarErroIA(e.message);
+  } finally {
+    hideLoading();
+  }
+}
+
+function botaoDesfazerIA() {
+  return iaAntes ? '<button type="button" class="ia-undo" onclick="desfazerAjusteIA()">Desfazer último ajuste</button>' : '';
+}
+
+function mostrarResultadoIA(res, mudou) {
+  const lista = (titulo, itens) => (itens || []).length
+    ? `<h4>${titulo}</h4><ul>${itens.map(i => `<li>${esc(i)}</li>`).join('')}</ul>` : '';
+  const box = document.getElementById('iaResult');
+  box.innerHTML = (mudou ? lista('O que mudou', res.mudancas) : '<p>Nada foi alterado no treino.</p>')
+    + lista('Confira', res.nao_atendido)
+    + (mudou ? '<p>Confira os dias abaixo e toque em Salvar Treino para o ajuste valer.</p>' : '')
+    + botaoDesfazerIA();
+  box.hidden = false;
+}
+
+function mostrarErroIA(msg) {
+  const box = document.getElementById('iaResult');
+  box.innerHTML = `<p>${esc(msg)}</p>` + botaoDesfazerIA();
+  box.hidden = false;
+}
+
+function desfazerAjusteIA() {
+  if (!iaAntes) return;
+  if (JSON.stringify(lerFicha()) !== iaDepois
+    && !confirm('Você editou o treino depois do ajuste. Desfazer volta para antes do ajuste e perde essas edições. Continuar?')) return;
+  aplicarFicha(iaAntes);
+  iaAntes = iaDepois = null;
+  document.getElementById('iaResult').hidden = true;
+  showToast('Ajuste desfeito. Se já tinha salvo, salve de novo.');
 }
 
 // =====================================================================
@@ -2302,6 +2452,7 @@ guard('trainer', {
       studentId = data.student_id;
       inviteId = data.invite_id;
       document.getElementById('heading').textContent = 'Editar Treino';
+      document.getElementById('iaSection').hidden = false;
     }
 
     if (!studentId && !inviteId) {

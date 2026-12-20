@@ -247,6 +247,7 @@
       "header header header"
       "title title dates"
       "options options mode"
+      "ia ia ia"
       "days days days";
   }
   html[data-page="editor"] .header { grid-area: header; }
@@ -254,6 +255,7 @@
   html[data-page="editor"] .dates-row,
   html[data-page="editor"] .options-row,
   html[data-page="editor"] .mode-section,
+  html[data-page="editor"] .ia-section,
   html[data-page="editor"] #daysContainer { max-width: none; margin: 0; }
   html[data-page="editor"] .title-section { grid-area: title; padding: 20px 0 0 32px; }
   html[data-page="editor"] .dates-row { grid-area: dates; padding: 20px 32px 0 0; align-items: flex-end; }
@@ -264,6 +266,8 @@
   html[data-page="editor"] .import-open-btn:hover { border-style: solid; }
   html[data-page="editor"] .mode-section { grid-area: mode; padding: 14px 32px 0 0; }
   html[data-page="editor"] .mode-section .mode-card { margin: 0; height: 100%; }
+  html[data-page="editor"] .ia-section { grid-area: ia; padding: 14px 32px 0; }
+  html[data-page="editor"] .ia-btn { width: auto; padding: 0 28px; }
   /* Os dias deixam de ser sanfona: ficam todos abertos, lado a lado */
   html[data-page="editor"] #daysContainer {
     grid-area: days; padding: 20px 32px 0;
