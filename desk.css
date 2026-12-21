@@ -98,9 +98,10 @@
   html[data-page="treinos"] #viewModal .modal-content { max-width: min(1400px, 94vw); max-height: 90vh; padding: 24px 28px; }
   html[data-page="treinos"] #viewBody {
     display: grid; gap: 16px; align-items: start;
-    grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr));
   }
   html[data-page="treinos"] #viewBody > :not(.v-day) { grid-column: 1 / -1; }
+  html[data-page="treinos"] #viewBody > * { min-width: 0; }
   html[data-page="treinos"] #viewBody .v-day { margin: 0; }
   html[data-page="treinos"] #iaModal .modal-content { max-width: 760px; }
 
