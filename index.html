@@ -1107,6 +1107,14 @@
       box-shadow: 0 0 0 100vmax var(--bg-card); /* tapa a página enquanto o teclado anima */
     }
     html.focus-kb .exercise-card.focus-mode > .focus-nav { display: none; }
+    /* Digitando, o espaço é das séries: com tudo isto na tela a lista ficava
+       mais baixa que uma linha e o campo sumia. Volta ao fechar o teclado. */
+    html.focus-kb .exercise-card.focus-mode > .last-line,
+    html.focus-kb .exercise-card.focus-mode > .rest-line,
+    html.focus-kb .exercise-card.focus-mode > .coach-notes { display: none; }
+    html.focus-kb .exercise-card.focus-mode > .focus-top { margin-bottom: 6px; }
+    html.focus-kb .exercise-card.focus-mode .exercise-name { font-size: 1.1rem; -webkit-line-clamp: 1; }
+    html.focus-kb .exercise-card.focus-mode .set-list { margin-top: 8px; }
     @keyframes focusIn { from { opacity: 0; } to { opacity: 1; } }
     /* Troca de exercício: o novo entra deslizando um pouco do lado de onde
        veio (Próximo pela direita, Anterior pela esquerda). */
@@ -4943,11 +4951,19 @@ function unlockPage() {
 // O teclado do celular cobre a tela sem avisar o layout: o card continuava com
 // a altura inteira e o navegador arrastava tudo para mostrar o campo. Aqui o
 // card encolhe para a parte visível e só a lista de séries rola.
+let focusFullH = 0; // altura visível sem teclado
 function fitFocusToKeyboard() {
   const vv = window.visualViewport;
   const root = document.documentElement;
   if (!vv || !root.classList.contains('focus-lock')) return;
-  const aberto = vv.scale < 1.01 && window.innerHeight - vv.height > 120;
+  // Em parte dos celulares o teclado encolhe a página junto (innerHeight cai
+  // também), então compara com a altura de quando não havia campo aberto.
+  const card = focusedCard();
+  const campo = document.activeElement;
+  const digitando = !!card && !!campo && campo.tagName === 'INPUT' && card.contains(campo);
+  if (!digitando) focusFullH = vv.height;
+  const encolheu = digitando && matchMedia('(pointer: coarse)').matches && focusFullH - vv.height > 120;
+  const aberto = vv.scale < 1.01 && (window.innerHeight - vv.height > 120 || encolheu);
   root.classList.toggle('focus-kb', aberto);
   if (!aberto) {
     // iPhone: fechar o teclado pode deixar a página deslocada, e os toques
@@ -4964,8 +4980,10 @@ function showActiveSet() {
   const row = card && document.activeElement && document.activeElement.closest('.set-row');
   const lista = card && card.querySelector('.set-list');
   if (!row || !lista || !card.contains(row)) return;
-  const r = row.getBoundingClientRect();
   const l = lista.getBoundingClientRect();
+  let r = row.getBoundingClientRect();
+  // Linha mais alta que a lista: o que precisa aparecer é o campo
+  if (r.height > l.height) r = document.activeElement.getBoundingClientRect();
   if (r.bottom > l.bottom) lista.scrollTop += r.bottom - l.bottom;
   else if (r.top < l.top) lista.scrollTop -= l.top - r.top;
 }
@@ -4974,6 +4992,11 @@ if (window.visualViewport) {
   window.visualViewport.addEventListener('resize', () => { fitFocusToKeyboard(); showActiveSet(); });
   window.visualViewport.addEventListener('scroll', fitFocusToKeyboard);
 }
+// Trocar de campo com o teclado já aberto não dispara resize. Espera o quadro
+// seguinte para corrigir depois da rolagem do próprio navegador.
+document.addEventListener('focusin', () => {
+  if (focusedCard()) requestAnimationFrame(showActiveSet);
+});
 
 function enterCardFocus(card) {
   const atual = focusedCard();
