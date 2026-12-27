@@ -3,7 +3,7 @@
    ---------------------------------------------------------------------
    Até aqui cada tela do professor era a coluna do celular centralizada
    (480 ou 960px) no meio de um monitor vazio. Esta folha dá a cada uma um
-   layout próprio que usa a largura toda. Abaixo de 1024px nada daqui vale,
+   layout próprio, com largura máxima e centralizado. Abaixo de 1024px nada daqui vale,
    então o celular continua exatamente como era.
 
    · Carregada DEPOIS do <style> inline e do brand.css de cada página.
@@ -18,12 +18,18 @@
 
 @media (min-width: 1024px) {
 
+  /* Margem lateral de todas as telas: 32px no notebook e, em monitor grande,
+     o que sobrar depois da largura máxima. O editor mostra a semana inteira
+     lado a lado, então é o único que pode ir além. */
+  html[data-page] { --desk-pad: max(32px, calc((100vw - 1376px) / 2)); }
+  html[data-page="editor"] { --desk-pad: max(32px, calc((100vw - 1840px) / 2)); }
+
   /* ── Cabeçalho comum: barra fixa no topo ─────────────────────────── */
   html[data-page] body { padding-bottom: 0; }
   html[data-page] .header {
     position: sticky; top: 0; z-index: 800;
     display: flex; align-items: center; gap: 14px;
-    max-width: none; margin: 0; height: 64px; padding: 0 32px;
+    max-width: none; margin: 0; height: 64px; padding: 0 var(--desk-pad);
     text-align: left; overflow: visible;
     background: var(--bg-header, #0d1016);
   }
@@ -72,17 +78,17 @@
   }
   html[data-page="treinos"] .header { grid-area: header; }
   html[data-page="treinos"] body > .section {
-    max-width: none; margin: 0; padding: 24px 0 0 32px; overflow: visible;
+    max-width: none; margin: 0; padding: 24px 0 0 var(--desk-pad); overflow: visible;
   }
   html[data-page="treinos"] body > .section:has(#iaOpenBtn) {
     grid-area: intro; display: flex; align-items: center; gap: 16px; padding-bottom: 0;
   }
-  html[data-page="treinos"] .hint { margin: 0; flex: 1; }
+  html[data-page="treinos"] .hint { margin: 0; flex: 1; padding: 0; background: none; border: none; font-size: 0.9rem; }
   html[data-page="treinos"] .ia-open-btn { margin: 0; width: auto; flex-shrink: 0; padding: 12px 18px; }
-  html[data-page="treinos"] body > .section:has(#plansList) { grid-area: list; padding: 24px 32px 48px; }
+  html[data-page="treinos"] body > .section:has(#plansList) { grid-area: list; padding: 24px var(--desk-pad) 48px; }
   html[data-page="treinos"] .bottom-bar {
     grid-area: actions; position: static; max-width: none; margin: 0;
-    padding: 24px 32px 0 0; background: none; border: none; align-self: center;
+    padding: 24px var(--desk-pad) 0 0; background: none; border: none; align-self: center;
   }
   html[data-page="treinos"] .bottom-bar button { padding: 0 22px; flex: none; }
   html[data-page="treinos"] .bottom-bar .new-btn:hover { background: #66e6ff; }
@@ -115,18 +121,18 @@
   }
   html[data-page="treinador"] .header { grid-area: header; }
   html[data-page="treinador"] .streak-bar {
-    grid-area: streak; max-width: none; margin: 20px 0 0 32px; padding: 10px 18px;
+    grid-area: streak; max-width: none; margin: 20px 0 0 var(--desk-pad); padding: 10px 18px;
   }
   html[data-page="treinador"] .streak-bar.hidden { display: none; }
   html[data-page="treinador"] .view-toggle {
-    grid-area: toggle; max-width: none; margin: 20px 32px 0 0; padding: 0;
+    grid-area: toggle; max-width: none; margin: 20px var(--desk-pad) 0 0; padding: 0;
     background: none; border: none; justify-content: flex-end; align-self: center;
   }
-  html[data-page="treinador"] .streak-bar.hidden + .view-toggle { grid-column: 1 / -1; margin-left: 32px; justify-content: flex-start; }
+  html[data-page="treinador"] .streak-bar.hidden + .view-toggle { grid-column: 1 / -1; margin-left: var(--desk-pad); justify-content: flex-start; }
   html[data-page="treinador"] .view-btn:hover:not(.active) { color: #f0f0f0; }
   html[data-page="treinador"] #dailyView,
   html[data-page="treinador"] .resume-section {
-    grid-area: view; max-width: none; margin: 0; padding: 20px 32px 48px;
+    grid-area: view; max-width: none; margin: 0; padding: 20px var(--desk-pad) 48px;
   }
   /* Dias e data na mesma linha */
   html[data-page="treinador"] #dailyView { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; align-items: center; }
@@ -146,20 +152,20 @@
   html[data-page="treinador"] .day-content > :not(.exercise-card) { grid-column: 1 / -1; }
   /* desk.js junta os resumos do dia numa faixa só */
   html[data-page="treinador"] .summary-row { display: flex; flex-wrap: wrap; gap: 12px; }
-  html[data-page="treinador"] .summary-row > .summary { flex: 1 1 280px; margin: 0 !important; }
+  html[data-page="treinador"] .summary-row > .summary { flex: 1 1 auto; margin: 0 !important; }
   html[data-page="treinador"] .day-content > .exercise-card { margin: 0; }
   html[data-page="treinador"] .chart-btn:hover { background: rgba(0, 213, 255, 0.08); }
-  /* Semanal e mensal: os cards de resumo lado a lado */
+  /* Semanal e mensal: os cards têm alturas bem diferentes, então se encaixam
+     em colunas, sem buraco embaixo dos menores */
   html[data-page="treinador"] .resume-section > .resume-nav { margin-bottom: 18px; justify-content: flex-start; gap: 16px; }
   html[data-page="treinador"] #weeklyContent,
   html[data-page="treinador"] #monthlyContent {
-    display: grid; gap: 16px; align-items: start;
-    grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
+    columns: 3 360px; column-gap: 16px;
   }
-  html[data-page="treinador"] #weeklyContent > *,
-  html[data-page="treinador"] #monthlyContent > * { margin: 0; }
+  html[data-page="treinador"] #weeklyContent > .resume-card,
+  html[data-page="treinador"] #monthlyContent > .resume-card { break-inside: avoid; margin: 0 0 16px; }
   html[data-page="treinador"] #weeklyContent > :not(.resume-card),
-  html[data-page="treinador"] #monthlyContent > :not(.resume-card) { grid-column: 1 / -1; }
+  html[data-page="treinador"] #monthlyContent > :not(.resume-card) { column-span: all; margin: 0 0 16px; }
   html[data-page="treinador"] .note-modal-content { max-width: 520px; }
   html[data-page="treinador"] #chartModal .note-modal-content,
   html[data-page="treinador"] .chart-modal-content { max-width: 900px; }
@@ -171,13 +177,23 @@
   html[data-page="anamnese"] .info-wrap,
   html[data-page="anamnese"] .panel { max-width: none; margin: 0; }
   html[data-page="anamnese"] .tabs {
-    padding: 16px 32px; gap: 8px; justify-content: flex-start; background: none; border: none;
+    padding: 16px var(--desk-pad); gap: 8px; justify-content: flex-start; background: none; border: none;
   }
   html[data-page="anamnese"] .tabs .tab { flex: none; padding: 10px 22px; }
   html[data-page="anamnese"] .tabs .tab:hover:not(.active) { color: var(--text, #f0f0f0); }
-  html[data-page="anamnese"] .info-wrap { padding: 0 32px !important; }
-  html[data-page="anamnese"] .info-bar { gap: 32px; padding: 14px 20px; }
-  html[data-page="anamnese"] .panel { padding: 0 32px 48px; }
+  html[data-page="anamnese"] .info-wrap { padding: 0 var(--desk-pad) !important; }
+  html[data-page="anamnese"] .info-bar { gap: 8px 24px; padding: 0; margin: 0; background: none; border: none; justify-content: flex-end; }
+  html[data-page="anamnese"] .panel { padding: 0 var(--desk-pad) 48px; }
+  /* Abas e dados do aluno na mesma linha */
+  html[data-page="anamnese"] body {
+    display: grid; align-content: start;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas: "header header" "tabs info" "panel panel";
+  }
+  html[data-page="anamnese"] .header { grid-area: header; }
+  html[data-page="anamnese"] body > .tabs { grid-area: tabs; padding-right: 0; }
+  html[data-page="anamnese"] .info-wrap { grid-area: info; align-self: center; }
+  html[data-page="anamnese"] body > .panel { grid-area: panel; }
   /* Formulário em colunas (os cartões se encaixam como num mural) */
   html[data-page="anamnese"] #assessmentForm { columns: 3 380px; column-gap: 16px; }
   html[data-page="anamnese"] #assessmentForm > .form-card { break-inside: avoid; display: inline-block; width: 100%; margin: 0 0 16px; }
@@ -191,8 +207,17 @@
   html[data-page="anamnese"] #historyList > * { margin: 0; }
   html[data-page="anamnese"] #historyList > :not(.timeline-item) { grid-column: 1 / -1; }
   html[data-page="anamnese"] .timeline-item:hover { border-color: var(--accent, #00d5ff); }
-  /* Evolução: o gráfico ganha altura de monitor */
-  html[data-page="anamnese"] #panel-charts .chart-box { min-height: 420px; }
+  /* Evolução: a métrica escolhida e o resumo na largura toda, o resto em pares */
+  html[data-page="anamnese"] #panel-charts.active {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 16px; align-items: start;
+  }
+  html[data-page="anamnese"] #panel-charts > * { min-width: 0; margin: 0; }
+  html[data-page="anamnese"] #panel-charts > .chart-selector,
+  html[data-page="anamnese"] #panel-charts > .chart-container,
+  html[data-page="anamnese"] #blockDelta,
+  html[data-page="anamnese"] #blockPhotos { grid-column: 1 / -1; }
+  html[data-page="anamnese"] #panel-charts > .chart-selector { width: 340px; margin-bottom: -12px; }
+  html[data-page="anamnese"] #panel-charts .chart-box { min-height: 300px; }
   /* Detalhe da avaliação: seções em colunas */
   html[data-page="anamnese"] #detailModal .modal-content { max-width: min(1280px, 94vw); max-height: 90vh !important; padding: 24px 28px; }
   html[data-page="anamnese"] #detailBody {
@@ -219,21 +244,25 @@
   html[data-page="anotacoes"] .header { grid-area: header; }
   html[data-page="anotacoes"] body > .tabs { display: none; }
   html[data-page="anotacoes"] .import-open-btn {
-    grid-area: import; justify-self: start; width: auto; max-width: none; margin: 20px 0 0 32px; padding: 10px 18px;
+    grid-area: import; justify-self: start; width: auto; max-width: none; margin: 20px 0 0 var(--desk-pad); padding: 10px 18px;
   }
   html[data-page="anotacoes"] #panelEditor,
   html[data-page="anotacoes"] #panelPreview {
     display: block; max-width: none; margin: 0; min-height: 0;
   }
-  html[data-page="anotacoes"] #panelEditor { grid-area: editor; padding: 16px 0 0 32px; }
+  html[data-page="anotacoes"] #panelEditor { grid-area: editor; padding: 16px 0 0 var(--desk-pad); }
   html[data-page="anotacoes"] #panelPreview {
-    grid-area: preview; padding: 16px 32px 48px 0; align-self: start;
+    grid-area: preview; padding: 16px var(--desk-pad) 48px 0; align-self: start;
     position: sticky; top: 64px; max-height: calc(100vh - 64px); overflow-y: auto;
   }
+  html[data-page="anotacoes"] .toolbar { border: 1px solid var(--border, #232a33); border-radius: 12px; padding: 10px; }
+  html[data-page="anotacoes"] .editor-wrap { padding: 12px 0; }
+  html[data-page="anotacoes"] .preview-wrap { padding: 0; }
+  html[data-page="anotacoes"] .last-saved { text-align: left; padding-left: 0; padding-right: 0; }
   html[data-page="anotacoes"] #panelEditor textarea { height: calc(100vh - 330px); min-height: 320px; }
   html[data-page="anotacoes"] .save-bar {
     grid-area: save; display: flex !important; position: static; max-width: none; margin: 0;
-    padding: 20px 32px 0 0; background: none; border: none; justify-content: flex-end; align-items: center; gap: 10px;
+    padding: 20px var(--desk-pad) 0 0; background: none; border: none; justify-content: flex-end; align-items: center; gap: 10px;
   }
   html[data-page="anotacoes"] .save-bar button { flex: none; min-width: 140px; min-height: 0; padding: 10px 18px; }
   html[data-page="anotacoes"] .tb-btn:hover { border-color: var(--accent, #00d5ff); color: var(--accent, #00d5ff); }
@@ -243,13 +272,13 @@
      ================================================================= */
   html[data-page="editor"] body {
     display: grid; column-gap: 16px; align-content: start; padding-bottom: 96px;
-    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
     grid-template-areas:
-      "header header header"
-      "title title dates"
-      "options options mode"
-      "ia ia ia"
-      "days days days";
+      "header header"
+      "title dates"
+      "options mode"
+      "ia ia"
+      "days days";
   }
   html[data-page="editor"] .header { grid-area: header; }
   html[data-page="editor"] .title-section,
@@ -258,20 +287,28 @@
   html[data-page="editor"] .mode-section,
   html[data-page="editor"] .ia-section,
   html[data-page="editor"] #daysContainer { max-width: none; margin: 0; }
-  html[data-page="editor"] .title-section { grid-area: title; padding: 20px 0 0 32px; }
-  html[data-page="editor"] .dates-row { grid-area: dates; padding: 20px 32px 0 0; align-items: flex-end; }
+  html[data-page="editor"] .title-section { grid-area: title; padding: 20px 0 0 var(--desk-pad); }
+  html[data-page="editor"] .dates-row { grid-area: dates; padding: 20px var(--desk-pad) 0 0; align-items: flex-end; }
+  html[data-page="editor"] .title-section { align-self: end; }
+  html[data-page="editor"] .title-input { text-align: left; padding: 10px 14px; }
   html[data-page="editor"] .options-row {
-    grid-area: options; padding: 14px 0 0 32px; display: flex; gap: 12px; align-items: stretch;
+    grid-area: options; padding: 14px 0 0 var(--desk-pad); display: flex; flex-direction: row; gap: 12px; align-items: stretch;
   }
-  html[data-page="editor"] .options-row > * { flex: 1; margin: 0; }
+  html[data-page="editor"] .options-row > * { margin: 0; }
+  html[data-page="editor"] .options-row > .opt-card { flex: 1; }
+  html[data-page="editor"] .options-row > .import-open-btn { flex: none; width: auto; padding: 0 22px; }
   html[data-page="editor"] .import-open-btn:hover { border-style: solid; }
-  html[data-page="editor"] .mode-section { grid-area: mode; padding: 14px 32px 0 0; }
+  html[data-page="editor"] .mode-section { grid-area: mode; padding: 14px var(--desk-pad) 0 0; }
   html[data-page="editor"] .mode-section .mode-card { margin: 0; height: 100%; }
-  html[data-page="editor"] .ia-section { grid-area: ia; padding: 14px 32px 0; }
-  html[data-page="editor"] .ia-btn { width: auto; padding: 0 28px; }
+  html[data-page="editor"] .ia-section { grid-area: ia; padding: 14px var(--desk-pad) 0; }
+  /* Pedido e botão lado a lado; o resultado abre embaixo */
+  html[data-page="editor"] .ia-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; align-items: stretch; }
+  html[data-page="editor"] .ia-card > * { grid-column: 1 / -1; }
+  html[data-page="editor"] .ia-card > textarea { grid-column: 1; margin-bottom: 0; min-height: 52px; height: 52px; }
+  html[data-page="editor"] .ia-card > .ia-btn { grid-column: 2; width: auto; margin: 10px 0 0; padding: 0 28px; }
   /* Os dias deixam de ser sanfona: ficam todos abertos, lado a lado */
   html[data-page="editor"] #daysContainer {
-    grid-area: days; padding: 20px 32px 0;
+    grid-area: days; padding: 20px var(--desk-pad) 0;
     display: grid; gap: 16px; align-items: start;
     grid-template-columns: repeat(auto-fill, minmax(440px, 1fr));
   }
@@ -284,7 +321,7 @@
   html[data-page="editor"] .day-body { display: block; }
   /* Salvar: botão flutuante no canto, sem a faixa de ponta a ponta */
   html[data-page="editor"] .save-bar {
-    left: auto; right: 32px; bottom: 24px; max-width: none; margin: 0;
+    left: auto; right: var(--desk-pad); bottom: 24px; max-width: none; margin: 0;
     padding: 0; background: none; border: none;
   }
   html[data-page="editor"] .save-bar button {
