@@ -270,7 +270,9 @@
 
     /* O treino do próprio professor, acima da lista. Não é aluno: fica fora da
        contagem, da busca e dos filtros. */
-    .self-card { border-left-color: #00d5ff; margin-bottom: 18px; }
+    .self-card { border-left-color: #00d5ff; margin-bottom: 2px; }
+    #selfCard { padding-bottom: 0; }
+    #selfCard:empty { display: none; }
     .modal.self .not-self, .modal:not(.self) .only-self { display: none !important; }
     .action-btn.danger { border-color: #f44336; color: #f44336; }
     .action-btn.success { border-color: #4caf50; color: #4caf50; }
@@ -458,12 +460,15 @@
     .desk-bar, .list-count, .desk-only { display: none; }
     .layout { display: block; }
     @media (min-width: 1024px) {
+      /* Largura máxima do conteúdo: num monitor grande sobra margem dos lados
+         em vez de esticar tudo. */
+      :root { --desk-pad: max(32px, calc((100vw - 1376px) / 2)); }
       body { padding-bottom: 0; }
       .header, .fab { display: none; }
 
       .desk-bar {
         display: flex; align-items: center; gap: 24px;
-        position: sticky; top: 0; z-index: 800; height: 64px; padding: 0 32px;
+        position: sticky; top: 0; z-index: 800; height: 64px; padding: 0 var(--desk-pad);
         background: rgba(13, 16, 22, 0.92); backdrop-filter: blur(8px);
         border-bottom: 1px solid #232a33;
       }
@@ -487,32 +492,41 @@
       }
       .desk-primary .kbd { color: rgba(0,0,0,0.6); border-color: rgba(0,0,0,0.25); }
 
-      /* Resumo em cima; Atenção ACIMA da lista em telas médias e numa
-         coluna à direita em telas grandes. */
+      /* Coluna única em telas médias; a partir de 1280px, Atenção e Meu treino
+         ficam numa coluna à direita (ver o fim do <style>). */
       .layout {
-        display: grid; gap: 24px; margin: 0; padding: 24px 32px 48px;
+        display: grid; gap: 24px; margin: 0; padding: 24px var(--desk-pad) 48px;
         grid-template-columns: minmax(0, 1fr);
-        grid-template-areas: "summary" "alerts" "list";
+        grid-template-areas: "summary" "side" "list";
       }
       .layout > .summary-bar { grid-area: summary; }
-      .layout > #alertsSection { grid-area: alerts; }
+      .layout > .side { grid-area: side; display: flex; flex-direction: column; gap: 20px; }
       .layout > #listSection { grid-area: list; }
       .layout .section { max-width: none; margin: 0; padding: 0; overflow: visible; }
 
-      .summary-bar { grid-template-columns: repeat(3, minmax(0, 220px)); gap: 12px; padding: 0; }
+      .summary-bar { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 0; }
       .summary-tile {
-        text-align: left; padding: 14px 18px; min-height: 0; border-radius: 14px;
+        flex-direction: row; align-items: baseline; justify-content: flex-start; gap: 10px;
+        text-align: left; padding: 14px 18px; min-height: 0; border-radius: 12px;
         transition: border-color 0.15s, background 0.15s;
       }
       .summary-tile:hover { border-color: #3a4654; }
       .summary-tile.on { border-color: #00d5ff; }
-      .summary-tile .n { font-size: 1.7rem; }
-      .summary-tile .lbl { font-size: var(--fs-xs); }
+      .summary-tile .n { font-size: 1.6rem; }
+      .summary-tile .lbl { font-size: var(--fs-sm); color: #9aa3ad; }
 
       /* Atenção em telas médias: cards lado a lado, não empilhados */
       #alertsList { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
       #alertsList > .alert-chips, #alertsList > .alerts-more { grid-column: 1 / -1; margin-bottom: 0; }
-      #alertsList .alert-card { margin-bottom: 0; }
+      /* Fundo neutro e a cor só na borda: com vários avisos juntos, os blocos
+         vermelhos e amarelos inteiros brigavam com a tabela. */
+      #alertsList .alert-card {
+        margin-bottom: 0; background: #101419; border-color: #232a33; border-left: 3px solid #00d5ff;
+      }
+      #alertsList .alert-card.today { border-left-color: #ff9800; }
+      #alertsList .alert-card.overdue { border-left-color: #f44336; }
+      #alertsList .alert-card .name { font-size: var(--fs-base); }
+      #alertsList .alert-item { font-size: var(--fs-xs); }
       .alert-item.link:hover { color: #fff; }
       .alert-item.link:hover .go { text-decoration: underline; }
       .alert-chip:hover, .filter-chip:hover { border-color: #3a4654; }
@@ -521,12 +535,12 @@
       .list-toolbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
       .list-toolbar .list-head { margin: 0; }
       .list-toolbar .sort-btn { display: none; }
-      .list-toolbar .search-input { width: 320px; margin: 0; padding: 10px 12px; }
+      .list-toolbar .search-input { width: 280px; margin: 0; padding: 10px 12px; }
       .list-toolbar .filter-chips { margin: 0; }
       .list-count { display: block; margin-left: auto; color: #79818a; font-size: var(--fs-xs); }
 
       /* Tabela de alunos */
-      .st-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: var(--fs-sm); }
+      .st-table { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; font-size: var(--fs-sm); }
       .st-table th {
         position: sticky; top: 64px; z-index: 5;
         background: #0d1016; color: #79818a; text-align: left; font-weight: 700;
@@ -543,7 +557,7 @@
       .st-table th button:hover { color: #f0f0f0; }
       .st-table th button.on { color: #00d5ff; }
       .st-table td {
-        background: #101419; padding: 12px 14px; vertical-align: middle;
+        background: #101419; padding: 10px 14px; vertical-align: middle;
         border-bottom: 1px solid #1b2027;
       }
       .st-table td:first-child { border-left: 1px solid #232a33; }
@@ -554,7 +568,11 @@
       .st-table tbody tr:hover td { background: #131920; }
 
       /* Faixa de estado na primeira célula, igual à borda dos cards do celular */
-      .st-table td.c-name { box-shadow: inset 3px 0 0 #2a3540; min-width: 200px; }
+      .st-table td.c-name { box-shadow: inset 3px 0 0 #2a3540; }
+      .st-table .w-name { width: 31%; }
+      .st-table .w-today { width: 25%; }
+      .st-table .w-seq { width: 13%; }
+      .st-table .w-manage { width: 180px; }
       .st-table tr.st-active td.c-name { box-shadow: inset 3px 0 0 #4caf50; }
       .st-table tr.st-expiring td.c-name { box-shadow: inset 3px 0 0 #ff9800; }
       .st-table tr.st-expired td.c-name { box-shadow: inset 3px 0 0 #f44336; }
@@ -575,25 +593,26 @@
       .r-tag.pend { color: #00d5ff; border-color: #1c3d47; background: #0c1015; }
       .r-tag.off { color: #9aa3ad; }
 
-      .r-today { white-space: nowrap; }
+      .r-today > span { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
       .r-today .live { color: #00d5ff; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; }
       .r-today .live .dot { width: 8px; height: 8px; border-radius: 50%; background: #00d5ff; animation: pulse 1.2s infinite; }
       .r-today .done { color: #4caf50; font-weight: 700; }
       .r-today .muted, .muted { color: #666e77; }
-      .r-feedback { color: #9aa3ad; font-size: var(--fs-xs); margin-top: 3px; max-width: 220px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .r-feedback { color: #9aa3ad; font-size: var(--fs-xs); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-      .r-seq { white-space: nowrap; font-weight: 700; color: #ff9800; font-size: var(--fs-xs); display: block; margin-top: 4px; }
+      .r-seq { white-space: nowrap; font-weight: 700; color: #ff9800; }
       .r-seq.cold { color: #666e77; font-weight: 600; }
 
       .r-access { white-space: nowrap; }
       .r-access .date { font-weight: 600; }
       .r-access.warn .date { color: #ff9800; }
       .r-access.bad .date { color: #f44336; }
-      .r-access .hint { display: block; font-size: var(--fs-2xs); color: #79818a; margin-top: 2px; }
+      .r-access .hint { font-size: var(--fs-2xs); color: #79818a; }
       .link-btn {
         background: none; border: none; color: #00d5ff; font-size: var(--fs-xs); font-weight: 600;
-        cursor: pointer; padding: 0; margin-top: 3px; display: block;
+        cursor: pointer; padding: 0;
       }
+      .r-access-sub { display: flex; align-items: baseline; gap: 10px; margin-top: 2px; }
       .link-btn:hover { text-decoration: underline; }
 
       .r-act {
@@ -609,7 +628,7 @@
       .st-table tr.act-row td { padding-top: 0; }
       .r-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 
-      .c-manage { white-space: nowrap; width: 1%; }
+      .c-manage { white-space: nowrap; }
       .r-manage { display: flex; align-items: center; gap: 12px; justify-content: flex-end; }
       .r-manage .toggle { cursor: pointer; }
       .r-del {
@@ -621,14 +640,12 @@
       .r-edit:hover { color: #f0f0f0; text-decoration: underline; }
 
       .desk-only { display: block; }
-      .self-card { padding: 14px 18px; margin-bottom: 20px; }
-      .self-card .act-head { position: static; }
-      .self-card .act-toggle { bottom: auto; right: 10px; top: 50%; margin-top: -18px; width: 36px; height: 36px; border-radius: 8px; }
+      .self-card { padding: 14px 16px; margin: 0; }
+      .self-card .student-info { padding: 0; }
+      .self-card .act-head { padding-right: 40px; }
+      .self-card .act-toggle { bottom: auto; right: -6px; top: 50%; margin-top: -18px; width: 36px; height: 36px; border-radius: 8px; }
       .self-card .act-toggle:hover { background: #1b2027; color: #00d5ff; }
-      .self-card .student-info { display: flex; align-items: center; gap: 12px 24px; flex-wrap: wrap; }
-      .self-card .self-who { flex: 1; min-width: 200px; }
-      .self-card .actions { display: flex; flex-wrap: wrap; margin: 0; }
-      .self-card .action-btn { min-height: 0; padding: 8px 12px; font-size: var(--fs-xs); font-weight: 600; border-color: #2a3442; color: #c9d1d9; }
+      .self-card .action-btn { min-height: 38px; padding: 8px 10px; font-size: var(--fs-xs); font-weight: 600; border-color: #2a3442; color: #c9d1d9; }
       .self-card .action-btn:hover { border-color: #00d5ff; color: #00d5ff; }
       .self-card .action-btn.train { border-color: #00d5ff; color: #00d5ff; }
       .empty-state { background: #101419; border: 1px solid #232a33; border-radius: 14px; }
@@ -646,20 +663,19 @@
 
       .toast { bottom: 28px; }
     }
+    /* Duas colunas: à esquerda o resumo e a lista; à direita Meu treino e
+       Atenção, que acompanham a rolagem. */
     @media (min-width: 1280px) {
-      .st-table td.c-name { width: 100%; }
-    }
-    /* Tela grande: Atenção vira uma coluna fixa à direita da tabela */
-    @media (min-width: 1560px) {
       .layout {
         grid-template-columns: minmax(0, 1fr) 320px;
-        grid-template-areas: "summary summary" "list alerts";
+        grid-template-rows: auto 1fr;
+        grid-template-areas: "summary side" "list side";
       }
-      .layout.no-alerts { grid-template-columns: minmax(0, 1fr); grid-template-areas: "summary" "list"; }
-      .layout > #alertsSection {
+      .layout > .side {
         position: sticky; top: 88px; align-self: start;
         max-height: calc(100vh - 112px); overflow-y: auto;
       }
+      #selfCard { order: -1; }
       #alertsList { grid-template-columns: minmax(0, 1fr); }
     }
   </style>
@@ -696,15 +712,17 @@
   <!-- Resumo do dia (primeira dobra) -->
   <div class="summary-bar" id="summaryBar"></div>
 
-  <!-- Alertas -->
+  <!-- Alertas e Meu treino: no desktop viram a coluna da direita -->
+  <div class="side">
   <div class="section" id="alertsSection" style="display:none;">
     <div class="section-title">Atenção</div>
     <div id="alertsList"></div>
   </div>
+  <div class="section" id="selfCard"></div>
+  </div>
 
   <!-- Lista de alunos -->
   <div class="section" id="listSection">
-    <div id="selfCard"></div>
     <div class="list-toolbar">
       <div class="list-head">
         <div class="section-title" style="margin-bottom:0;">Meus Alunos</div>
@@ -1773,7 +1791,6 @@ function renderAlerts() {
 
   const section = document.getElementById('alertsSection');
   const container = document.getElementById('alertsList');
-  document.getElementById('layout').classList.toggle('no-alerts', groups.size === 0);
   if (groups.size === 0) { section.style.display = 'none'; return; }
   section.style.display = 'block';
 
@@ -2106,8 +2123,8 @@ function deskSeqCell(id) {
   const st = streakMap[id];
   if (!st) return '';
   const tip = st.best > st.current ? `Recorde: ${st.best}` : 'É o recorde do aluno';
-  if (st.current > 0) return `<span class="r-seq" title="${tip}">Sequência de ${st.current}${st.hitWindowEdge ? '+' : ''}</span>`;
-  return `<span class="r-seq cold" title="${tip}">Sequência zerada</span>`;
+  if (st.current > 0) return `<span class="r-seq" title="${tip}">${st.current}${st.hitWindowEdge ? '+' : ''} treino${st.current > 1 ? 's' : ''}</span>`;
+  return `<span class="r-seq cold" title="${tip}">Zerada</span>`;
 }
 
 function deskAccessCell(s, status) {
@@ -2121,8 +2138,10 @@ function deskAccessCell(s, status) {
     : dias <= 0 ? 'vence hoje'
     : dias <= 30 ? `em ${dias} dia${dias > 1 ? 's' : ''}` : '';
   const data = new Date(s.access_expires_at + 'T00:00:00').toLocaleDateString('pt-BR');
-  return `<div class="r-access ${cls}"><span class="date">${data}</span>${hint ? `<span class="hint">${hint}</span>` : ''}
-    <button class="link-btn" onclick="openEditModal('${s.id}')">Renovar</button></div>`;
+  // "Renovar" abre o mesmo modal do "Editar": só vale o destaque quando o prazo pede.
+  const renovar = cls ? `<button class="link-btn" onclick="openEditModal('${s.id}')">Renovar</button>` : '';
+  return `<div class="r-access ${cls}"><span class="date">${data}</span>
+    ${hint || renovar ? `<div class="r-access-sub">${hint ? `<span class="hint">${hint}</span>` : ''}${renovar}</div>` : ''}</div>`;
 }
 
 function deskBdayTag(birthDate) {
@@ -2135,10 +2154,10 @@ function deskBdayTag(birthDate) {
 }
 
 function renderStudentsTable(lista, convites) {
-  const th = (label, key) => key
-    ? `<th><button class="${studentSort === key ? 'on' : ''}" onclick="deskSort('${key}')" title="Ordenar">${label}</button></th>`
+  const th = (label, key, w) => key
+    ? `<th class="${w}"><button class="${studentSort === key ? 'on' : ''}" onclick="deskSort('${key}')" title="Ordenar">${label}</button></th>`
     : `<th>${label}</th>`;
-  const head = `<thead><tr>${th('Aluno', 'nome')}${th('Treino · sequência', 'seq')}${th('Acesso até', 'vence')}<th></th><th></th></tr></thead>`;
+  const head = `<thead><tr>${th('Aluno', 'nome', 'w-name')}<th class="w-today">Treino</th>${th('Sequência', 'seq', 'w-seq')}${th('Acesso até', 'vence', '')}<th class="w-manage"></th></tr></thead>`;
 
   const quoteName = (n) => esc(n).replace(/'/g, "\\'");
 
@@ -2148,11 +2167,11 @@ function renderStudentsTable(lista, convites) {
         <div class="r-name"><span style="font-weight:600;font-size:var(--fs-md);">${esc(inv.full_name)}</span><span class="r-tag pend">Pendente</span></div>
         <div class="r-sub">${inv.gym_name ? esc(inv.gym_name) + ' · ' : ''}${esc(inv.email)}</div>
       </td>
-      <td><span class="muted">Aguardando primeiro acesso</span></td>
-      <td><span class="muted" style="white-space:nowrap;">Convidado em ${ddmm(inv.created_at.slice(0, 10))}</span></td>
-      <td>${actToggle('invite', inv.id)}</td>
+      <td colspan="2"><span class="muted">Aguardando primeiro acesso</span></td>
+      <td><span class="muted" style="white-space:nowrap;">Convite ${ddmm(inv.created_at.slice(0, 10))}</span></td>
       <td class="c-manage"><div class="r-manage">
         <button class="r-del" onclick="cancelInvite('${inv.id}','${quoteName(inv.full_name)}')">Cancelar convite</button>
+        ${actToggle('invite', inv.id)}
       </div></td>
     </tr>${deskActions('invite', inv.id, 'pending')}`).join('');
 
@@ -2170,15 +2189,16 @@ function renderStudentsTable(lista, convites) {
         </div>
         <div class="r-sub">${s.gym_name ? esc(s.gym_name) : esc(s.email || '')}</div>
       </td>
-      <td class="r-today">${deskTodayCell(s.id)}${deskSeqCell(s.id)}</td>
+      <td class="r-today">${deskTodayCell(s.id)}</td>
+      <td>${deskSeqCell(s.id)}</td>
       <td>${deskAccessCell(s, status)}</td>
-      <td>${actToggle('student', s.id)}</td>
       <td class="c-manage"><div class="r-manage">
         <button class="r-edit" onclick="openEditModal('${s.id}')">Editar</button>
         <label class="toggle" title="${isActive ? 'Desativar aluno' : 'Reativar aluno'}">
           <input type="checkbox" ${isActive ? 'checked' : ''} onchange="toggleStatus('${s.id}', this.checked ? 'active' : 'suspended')">
           <span class="toggle-slider"></span>
         </label>
+        ${actToggle('student', s.id)}
       </div></td>
     </tr>${deskActions('student', s.id, 'st-' + stripeOf(s, status))}`;
   }).join('');
