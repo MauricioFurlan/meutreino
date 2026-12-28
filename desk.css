@@ -14,6 +14,8 @@
    · Sem ícones novos (regra do projeto).
    ===================================================================== */
 
+.desk-nav { display: none; }
+
 @media (min-width: 1024px) {
 
   /* Letras de monitor: um degrau bem acima do celular em todas as telas */
@@ -21,7 +23,7 @@
     --fs-2xs: 0.92rem; --fs-xs: 1rem;    --fs-sm: 1.05rem;
     --fs-base: 1.1rem; --fs-md: 1.12rem; --fs-lg: 1.2rem;
     --fs-xl: 1.3rem;   --fs-2xl: 1.6rem; --fs-3xl: 1.9rem;
-    --desk-pad: max(36px, calc((100vw - var(--side, 0px) - 1680px) / 2));
+    --desk-pad: max(36px, calc((100vw - 1680px) / 2));
   }
 
   /* ── Cabeçalho comum: barra fixa no topo ─────────────────────────── */
@@ -50,7 +52,7 @@
   }
   html[data-page] .header > .nav-btn:hover,
   html[data-page] .header > .logout-btn:hover { color: var(--text, #f0f0f0); border-color: var(--text-muted, #9aa3ad); }
-  /* Com o menu lateral, "Todos os alunos" já faz o papel do Voltar */
+  /* Na navegação do topo, "Todos os alunos" já faz o papel do Voltar */
   html.coach-ctx[data-page] .header > .nav-btn.left,
   html.coach-ctx[data-page] .header > .logout-btn { display: none; }
 
@@ -58,6 +60,17 @@
   /* Modais um pouco mais largos e com hover */
   html[data-page] .modal { align-items: center; padding: 24px; background: rgba(0, 0, 0, 0.72); }
   html[data-page] .modal-content { max-width: 600px; border-radius: 20px; }
+
+  /* Navegação entre as telas do aluno, no próprio cabeçalho */
+  html[data-page] .header h1 { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .desk-nav { display: flex; align-items: center; gap: 6px; margin-left: auto; flex-shrink: 0; }
+  .desk-nav a {
+    color: var(--text-muted, #aab3bd); text-decoration: none; font-size: 1.1rem; font-weight: 600;
+    padding: 11px 16px; border-radius: 12px; white-space: nowrap;
+  }
+  .desk-nav a:hover { color: var(--text, #f0f0f0); background: var(--bg-secondary, #161b22); }
+  .desk-nav a.on { color: var(--accent, #00d5ff); background: rgba(var(--accent-rgb, 0, 213, 255), 0.14); }
+  .desk-nav .desk-nav-home { border: 1px solid var(--border, #2a3442); margin-right: 10px; }
 
   /* ── Acabamento comum dos cards ──────────────────────────────────── */
   html[data-page] :is(.exercise-card, .resume-card, .plan-card, .form-card, .opt-card, .mode-card, .ia-card, .day-accordion, .timeline-item, .kpi, .note-section, .chart-container) {
@@ -100,7 +113,7 @@
   html[data-page="treinos"] .bottom-bar .import-btn:hover { border-color: #00d5ff; }
   html[data-page="treinos"] #plansList {
     display: grid; gap: 16px; align-items: start;
-    grid-template-columns: repeat(auto-fill, minmax(440px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(410px, 1fr));
   }
   html[data-page="treinos"] #plansList > * { margin: 0; }
   html[data-page="treinos"] .plan-title { font-size: 1.5rem; }
@@ -160,7 +173,7 @@
   /* Dia: os resumos viram uma faixa de blocos; os exercícios, uma grade */
   html[data-page="treinador"] .day-content.active {
     display: grid; gap: 14px; padding: 0; align-items: start;
-    grid-template-columns: repeat(auto-fill, minmax(440px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(410px, 1fr));
   }
   html[data-page="treinador"] .day-content > :not(.exercise-card) { grid-column: 1 / -1; }
   /* desk.js junta os resumos do dia numa faixa só */
@@ -180,7 +193,7 @@
   html[data-page="treinador"] .resume-section > .resume-nav { margin-bottom: 18px; justify-content: flex-start; gap: 16px; }
   html[data-page="treinador"] #weeklyContent,
   html[data-page="treinador"] #monthlyContent {
-    columns: 3 420px; column-gap: 16px;
+    columns: 3 400px; column-gap: 16px;
   }
   html[data-page="treinador"] #weeklyContent > .resume-card,
   html[data-page="treinador"] #monthlyContent > .resume-card { break-inside: avoid; margin: 0 0 16px; }
@@ -215,7 +228,7 @@
   html[data-page="anamnese"] .info-wrap { grid-area: info; align-self: center; }
   html[data-page="anamnese"] body > .panel { grid-area: panel; }
   /* Formulário em colunas (os cartões se encaixam como num mural) */
-  html[data-page="anamnese"] #assessmentForm { columns: 3 420px; column-gap: 16px; }
+  html[data-page="anamnese"] #assessmentForm { columns: 3 400px; column-gap: 16px; }
   html[data-page="anamnese"] #assessmentForm > .form-card { break-inside: avoid; display: inline-block; width: 100%; margin: 0 0 16px; }
   html[data-page="anamnese"] #assessmentForm > .submit-btn,
   html[data-page="anamnese"] #assessmentForm > .modal-close { column-span: all; }
@@ -379,4 +392,13 @@
   html[data-page="editor"] .save-bar button:hover { background: #66e6ff; }
   html[data-page="editor"] .toast { bottom: 96px; }
   html[data-page="editor"] #importModal .modal-content { max-width: 640px; }
+}
+
+/* Janela estreita: cabeçalho compacto para o nome do aluno caber inteiro */
+@media (min-width: 1024px) and (max-width: 1279px) {
+  html[data-page] .header h1 { font-size: 1.4rem; }
+  html[data-page="treinador"] .header h1 { flex-shrink: 0; max-width: 420px; }
+  .desk-nav { gap: 2px; }
+  .desk-nav a { font-size: 1rem; padding: 9px 10px; }
+  .desk-nav .desk-nav-home { margin-right: 6px; }
 }

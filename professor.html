@@ -457,13 +457,13 @@
        uma tabela — uma linha por aluno, tudo visível sem abrir nada.
        Os links são <a> de verdade para o Ctrl+clique abrir em nova aba.
        ================================================================= */
-    .desk-bar, .desk-head, .list-count, .desk-only { display: none; }
+    .desk-bar, .desk-head, .desk-self, .list-count, .desk-only { display: none; }
     .layout { display: block; }
     @media (min-width: 1024px) {
       /* Largura máxima do conteúdo: num monitor grande sobra margem dos lados
          em vez de esticar tudo. */
       :root {
-        --desk-pad: max(36px, calc((100vw - var(--side, 0px) - 1680px) / 2));
+        --desk-pad: max(36px, calc((100vw - 1680px) / 2));
         --fs-2xs: 0.92rem; --fs-xs: 1rem;    --fs-sm: 1.05rem;
         --fs-base: 1.1rem; --fs-md: 1.12rem; --fs-lg: 1.2rem;
         --fs-xl: 1.3rem;   --fs-2xl: 1.6rem; --fs-3xl: 1.9rem;
@@ -480,15 +480,16 @@
       .desk-ghost { background: none; border: none; color: #aab3bd; font-size: 1.12rem; font-weight: 600; cursor: pointer; padding: 10px 0; }
       .desk-ghost:hover { color: #fff; }
       .desk-actions { display: flex; gap: 12px; }
-      .desk-second {
-        background: #161d26; color: #f0f0f0; border: 1px solid #2a3442; border-radius: 14px;
-        padding: 15px 26px; font-size: 1.15rem; font-weight: 700; cursor: pointer; white-space: nowrap;
+      .desk-self {
+        grid-area: self; display: flex; align-items: center; gap: 28px; padding: 18px 20px 18px 26px;
+        background: #101419; border: 1px solid #1e2630; border-radius: 18px;
       }
-      .desk-second:hover { border-color: #00d5ff; }
-      .self-sub { color: #9aa3ad; font-size: 1.1rem; margin: -6px 0 20px; }
-      .self-status { margin-bottom: 16px; font-size: 1.1rem; }
-      #selfModal .r-actions { grid-template-columns: 1fr 1fr; }
-      .r-act.main { grid-column: 1 / -1; background: #00d5ff; border-color: #00d5ff; color: #000; }
+      .desk-self:empty { display: none; }
+      .self-title { font-size: 1.4rem; font-weight: 700; white-space: nowrap; }
+      .self-status { margin-top: 4px; font-size: 1rem; font-weight: 400; }
+      .desk-self .r-actions { flex: 1; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+      .desk-self .r-act { min-height: 52px; font-size: 1.12rem; padding: 10px; }
+      .r-act.main { background: #00d5ff; border-color: #00d5ff; color: #000; }
       .r-act.main:hover { background: #66e6ff; color: #000; }
       .desk-head { grid-area: head; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
       .desk-greet { font-size: 2.1rem; font-weight: 700; line-height: 1.2; }
@@ -509,12 +510,12 @@
       .layout {
         display: grid; gap: 28px; margin: 0; padding: 32px var(--desk-pad) 56px;
         grid-template-columns: minmax(0, 1fr);
-        grid-template-areas: "head" "summary" "list" "side";
+        grid-template-areas: "head" "summary" "self" "list" "side";
       }
       .layout > .summary-bar { grid-area: summary; }
       .layout > .side { grid-area: side; display: flex; flex-direction: column; gap: 20px; }
       .layout > #listSection { grid-area: list; }
-      #selfCard { display: none; } /* no desktop abre pelo botão "Meu treino" */
+      #selfCard { display: none; } /* no desktop é o .desk-self */
       .layout:has(#alertsSection[style*="none"]) > .side { display: none; }
       .layout .section-title { font-size: 1.4rem; font-weight: 700; color: #f0f0f0; text-transform: none; letter-spacing: 0; }
       .layout .section { max-width: none; margin: 0; padding: 0; overflow: visible; }
@@ -678,8 +679,8 @@
     @media (min-width: 1560px) {
       .layout:not(:has(#alertsSection[style*="none"])) {
         grid-template-columns: minmax(0, 1fr) 370px;
-        grid-template-rows: auto auto 1fr;
-        grid-template-areas: "head head" "summary side" "list side";
+        grid-template-rows: auto auto auto 1fr;
+        grid-template-areas: "head head" "summary side" "self side" "list side";
       }
       .layout > .side {
         position: sticky; top: 28px; align-self: start;
@@ -717,12 +718,14 @@
   <div class="desk-head">
     <div><div class="desk-greet" id="deskGreeting"></div><div class="desk-date" id="deskDate"></div></div>
     <div class="desk-actions">
-    <button class="desk-second" onclick="openSelfModal()">Meu treino</button>
     <button class="desk-primary" onclick="openCreateModal()" title="Atalho: N">Novo aluno<span class="kbd">N</span></button>
     </div>
   </div>
   <!-- Resumo do dia (primeira dobra) -->
   <div class="summary-bar" id="summaryBar"></div>
+
+  <!-- Meu treino no desktop (no celular é o #selfCard) -->
+  <div class="desk-self" id="deskSelf"></div>
 
   <!-- Alertas e Meu treino: no desktop viram a coluna da direita -->
   <div class="side">
@@ -777,16 +780,6 @@
       <button class="submit-btn" id="addReminderBtn" onclick="addReminder()">Adicionar lembrete</button>
       <div class="reminder-hint" id="reminderHint"></div>
       <button class="modal-close" onclick="closeReminders()">Fechar</button>
-    </div>
-  </div>
-
-  <!-- Meu treino (desktop): o treino do próprio professor -->
-  <div class="modal" id="selfModal">
-    <div class="modal-content">
-      <h3>Meu treino</h3>
-      <p class="self-sub">O seu próprio treino, separado dos alunos.</p>
-      <div id="deskSelf"></div>
-      <button class="modal-close" onclick="closeSelfModal()">Fechar</button>
     </div>
   </div>
 
@@ -1497,12 +1490,13 @@ function getBirthdayInfo(birthDate) {
 // cadastro de aluno à parte, então não ocupa vaga no limite de alunos.
 function renderSelfCard() {
   const box = document.getElementById('selfCard');
-  const menu = document.getElementById('deskSelf'); // desktop: conteúdo do modal "Meu treino"
+  const menu = document.getElementById('deskSelf'); // versão do desktop
   if (!selfProfile) { box.innerHTML = menu.innerHTML = ''; return; }
   const id = selfProfile.id;
-  menu.innerHTML = (sessionsMap[id] ? `<div class="self-status r-today">${deskTodayCell(id)}</div>` : '')
-    + '<div class="r-actions">' + actItems('self', id).map(([label], i) =>
-      `<button type="button" class="r-act${label === 'Treinar' ? ' main' : ''}" onclick="closeSelfModal();runAct('self','${id}',${i})">${label}</button>`).join('') + '</div>';
+  menu.innerHTML = '<div class="self-title">Meu treino'
+    + (sessionsMap[id] ? `<div class="self-status r-today">${deskTodayCell(id)}</div>` : '')
+    + '</div><div class="r-actions">' + actItems('self', id).map(([label], i) =>
+      `<button type="button" class="r-act${label === 'Treinar' ? ' main' : ''}" onclick="runAct('self','${id}',${i})">${label}</button>`).join('') + '</div>';
   box.innerHTML = `
     <div class="student-card self-card ${actIsOpen('self', id) ? 'open' : ''}">
       <div class="student-info">
@@ -1963,9 +1957,6 @@ function openCreateModal() {
 function closeCreateModal() {
   document.getElementById('createModal').classList.remove('show');
 }
-
-function openSelfModal() { document.getElementById('selfModal').classList.add('show'); }
-function closeSelfModal() { document.getElementById('selfModal').classList.remove('show'); }
 
 function openLogoutModal() {
   document.getElementById('logoutModal').classList.add('show');
