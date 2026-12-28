@@ -355,11 +355,10 @@
   html[data-page="editor"] .ia-card > * { grid-column: 1 / -1; }
   html[data-page="editor"] .ia-card > textarea { grid-column: 1; margin-bottom: 0; min-height: 52px; height: 56px; }
   html[data-page="editor"] .ia-card > .ia-btn { grid-column: 2; width: auto; margin: 10px 0 0; padding: 0 28px; }
-  /* Os dias deixam de ser sanfona: ficam todos abertos, lado a lado */
+  /* Um dia por linha, fechado; aberto, os exercícios ficam lado a lado */
   html[data-page="editor"] #daysContainer {
     grid-area: days; padding: 20px var(--desk-pad) 0;
-    display: grid; gap: 16px; align-items: start;
-    grid-template-columns: repeat(auto-fill, minmax(480px, 1fr));
+    display: grid; gap: 12px;
   }
   html[data-page="editor"] .day-accordion { margin: 0; }
   /* Com coluna larga, o tipo da série cabe inteiro ("FEEDER", "ATIVAÇÃO") */
@@ -373,15 +372,28 @@
   html[data-page="editor"] .exercise-extras input { font-size: 16px; padding: 10px 12px; border-radius: 9px; }
   html[data-page="editor"] .day-subtitle-input { font-size: 1.08rem; padding: 12px 14px; border-radius: 10px; }
   html[data-page="editor"] .day-name { font-size: 1.45rem; }
-  html[data-page="editor"] .day-header { padding: 20px 22px 14px; align-items: baseline; }
-  html[data-page="editor"] .day-body { padding: 0 16px 18px; }
+  html[data-page="editor"] .day-header { min-height: 76px; padding: 16px 24px; }
+  html[data-page="editor"] .day-body { padding: 4px 20px 20px; }
+  html[data-page="editor"] .day-accordion.open .day-body {
+    display: grid; gap: 14px;
+    grid-template-columns: repeat(auto-fill, minmax(480px, 1fr));
+  }
+  html[data-page="editor"] .day-body > * { margin: 0; min-width: 0; }
+  html[data-page="editor"] .day-body > :is(.subtitle-field, .add-exercise-btn) { grid-column: 1 / -1; }
   html[data-page="editor"] .chip { padding: 6px 12px; border-color: #2a3442; }
   html[data-page="editor"] .add-btn { padding: 12px; border-radius: 10px; border-color: #3a4654; }
   html[data-page="editor"] .ex-action-btn { padding: 8px 12px; border-radius: 9px; }
   html[data-page="editor"] .title-input { font-size: 1.4rem; }
-  html[data-page="editor"] .day-header { cursor: default; justify-content: flex-start; gap: 12px; }
-  html[data-page="editor"] .day-header .arrow { display: none; }
-  html[data-page="editor"] .day-body { display: block; }
+  html[data-page="editor"] .day-header { justify-content: flex-start; gap: 18px; }
+  html[data-page="editor"] .day-header:hover .arrow { color: #00d5ff; }
+  html[data-page="editor"] .day-name { min-width: 120px; }
+  html[data-page="editor"] .day-header .day-sub {
+    display: block; flex: 1; min-width: 0; font-size: 1.12rem; color: #c3cad2;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  html[data-page="editor"] .day-accordion.open .day-sub { visibility: hidden; }
+  html[data-page="editor"] .day-header .day-count { font-size: 1.05rem; }
+  html[data-page="editor"] .day-header .arrow { font-size: 0.95rem; }
   /* Salvar: botão flutuante no canto, sem a faixa de ponta a ponta */
   html[data-page="editor"] .save-bar {
     left: auto; right: var(--desk-pad); bottom: 24px; max-width: none; margin: 0;

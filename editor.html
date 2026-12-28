@@ -191,6 +191,7 @@
     }
     .day-header .day-name { font-weight: 700; font-size: var(--fs-lg); color: #00d5ff; }
     .day-header .day-count { font-size: var(--fs-xs); color: #888; }
+    .day-header .day-sub { display: none; } /* só no computador (desk.css) */
     .day-header .arrow { color: #888; font-size: var(--fs-2xs); transition: transform 0.2s; }
     .day-accordion.open .day-header .arrow { transform: rotate(180deg); }
     .day-body { display: none; padding: 0 10px 12px; }
@@ -856,8 +857,9 @@ function rebuildDays() {
     acc.className = 'day-accordion';
     const displayName = currentMode === 'weekly' ? key : `Treino ${key}`;
     acc.innerHTML = `
-      <div class="day-header" onclick="this.parentElement.classList.toggle('open')">
+      <div class="day-header" onclick="toggleDay(this.parentElement)">
         <span class="day-name">${displayName}</span>
+        <span class="day-sub"></span>
         <span class="day-count">0 exercícios</span>
         <span class="arrow">▼</span>
       </div>
@@ -891,8 +893,9 @@ function renderEditor(structure, subtitles) {
     acc.className = 'day-accordion';
     const displayName = currentMode === 'weekly' ? key : `Treino ${key}`;
     acc.innerHTML = `
-      <div class="day-header" onclick="this.parentElement.classList.toggle('open')">
+      <div class="day-header" onclick="toggleDay(this.parentElement)">
         <span class="day-name">${displayName}</span>
+        <span class="day-sub"></span>
         <span class="day-count">0 exercícios</span>
         <span class="arrow">▼</span>
       </div>
@@ -1478,10 +1481,23 @@ function ungroupExercises(wrapper) {
   renderDayBody(day, list);
 }
 
+// === Abrir/fechar um dia ===
+function toggleDay(acc) {
+  updateDaySub(acc);
+  acc.classList.toggle('open');
+}
+
+// Com o dia fechado, o cabeçalho mostra o subtítulo dele (ex: Peito e tríceps)
+function updateDaySub(acc) {
+  const input = acc.querySelector('.day-subtitle-input');
+  acc.querySelector('.day-sub').textContent = input ? input.value.trim() : '';
+}
+
 // === Atualizar contagem ===
 function updateDayCount(day) {
   const acc = document.getElementById('body-' + day).parentElement;
   const count = acc.querySelectorAll('.exercise-item').length;
+  updateDaySub(acc);
   acc.querySelector('.day-count').textContent = `${count} exercício${count !== 1 ? 's' : ''}`;
 }
 
