@@ -46,6 +46,8 @@
       text-align: center;
       border-bottom: 1px solid var(--border);
       position: relative;
+      /* Sem título (nenhum treino montado) o cabeçalho encolhia e cortava o menu */
+      min-height: 56px;
     }
     .header h1 { font-size: var(--fs-2xl); color: var(--accent); letter-spacing: 1px; }
     .header .subtitle { font-size: var(--fs-base); color: var(--text-muted); margin-top: 4px; }
@@ -151,6 +153,7 @@
     .coach-view .not-coach { display: none !important; }
     .drawer-item.self-only { display: none; }
     .self-view .drawer-item.self-only { display: flex; }
+    .tabs:empty { display: none; }
     .tabs {
       display: flex;
       background: var(--bg-header);
@@ -1338,6 +1341,43 @@
       font-variant-numeric: tabular-nums; white-space: nowrap;
     }
     @media (prefers-reduced-motion: reduce) { .wp-fill { transition: none; } }
+
+    /* ── Professor no computador (treino dele ou acompanhando aluno) ──────
+       O menu lateral vira uma barra aberta no topo, sem hambúrguer, e a
+       coluna e as letras crescem. O aluno continua com a tela dele. */
+    @media (min-width: 1024px) {
+      html:is(.self-view, .coach-view) {
+        --fs-2xs: 0.85rem; --fs-xs: 0.92rem; --fs-sm: 0.98rem; --fs-base: 1.02rem; --fs-md: 1.08rem;
+        --fs-lg: 1.12rem; --fs-xl: 1.25rem; --fs-2xl: 1.4rem; --fs-3xl: 1.6rem;
+      }
+      html:is(.self-view, .coach-view) :is(button, input, select, textarea) { font-family: inherit; }
+      html:is(.self-view, .coach-view) body { padding-top: 72px; }
+      html:is(.self-view, .coach-view) :is(.header, .sticky-top, #content, .block-screen) { max-width: 860px; }
+      html:is(.self-view, .coach-view) .header { min-height: 72px; padding: 20px 16px; box-shadow: none; background: none; }
+      html:is(.self-view, .coach-view) .header::after { display: none; }
+      html:is(.self-view, .coach-view) .header .plan-dates { bottom: auto; top: 21px; }
+      html:is(.self-view, .coach-view) .header.has-bell .plan-dates { right: 62px; }
+      html:is(.self-view, .coach-view) .bell-btn { top: 20px; }
+      html:is(.self-view, .coach-view) .header-streak { left: 14px; top: 21px; }
+      html:is(.self-view, .coach-view) :is(.menu-btn, .drawer-backdrop, .drawer-header, .drawer-section, .di-desc) { display: none; }
+      html:is(.self-view, .coach-view) .drawer {
+        position: absolute; right: 0; bottom: auto; width: auto; max-width: none; height: 72px;
+        flex-direction: row; align-items: center; justify-content: space-between; z-index: 98;
+        transform: none; transition: none; border-right: none; border-bottom: 1px solid var(--border);
+        padding: 0 max(24px, calc((100vw - 1400px) / 2));
+      }
+      html:is(.self-view, .coach-view) .drawer-items { display: flex; gap: 6px; flex: none; padding: 0; overflow: visible; }
+      html:is(.self-view, .coach-view) .drawer-footer { padding: 0; border: none; }
+      html:is(.self-view, .coach-view) .drawer-item {
+        width: auto; margin: 0; padding: 11px 16px; gap: 8px; background: none; border-color: transparent; border-radius: 12px;
+      }
+      html:is(.self-view, .coach-view) .drawer-item:hover { background: var(--bg-secondary); }
+      html:is(.self-view, .coach-view) .drawer-item .di-label { white-space: nowrap; }
+      html:is(.self-view, .coach-view) .drawer-item.self-only { border-color: var(--border); margin-right: 10px; }
+      html:is(.self-view, .coach-view) .empty-state .start-workout-btn {
+        background: var(--accent); color: #000; font-size: var(--fs-lg); padding: 15px 34px;
+      }
+    }
   </style>
   <!-- Camada de identidade visual (precisa vir DEPOIS do <style> inline) -->
   <link rel="stylesheet" href="brand.css">
@@ -5340,6 +5380,7 @@ function showBlock(state) {
   // Sem acesso liberado, o menu não leva a nada útil (as telas de dentro
   // também bloqueiam) — melhor não oferecer.
   document.getElementById('menuBtn').style.display = 'none';
+  document.getElementById('drawer').style.display = 'none'; // no computador ele fica aberto no topo
   const screen = document.getElementById('blockScreen');
   screen.classList.add('show');
   const map = {
@@ -5466,6 +5507,7 @@ guard(['student', 'trainer'], {
       if (!plan) {
         if (error) console.error('[MeuTreino] Plano não carregado. Erro final:', error.message || error);
         hideLoading();
+        document.getElementById('planTitle').textContent = viewerMode === 'coach' ? 'Treino do aluno' : 'Meu treino';
         document.getElementById('content').innerHTML = emptyPlanHtml();
         return;
       }
