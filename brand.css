@@ -232,11 +232,14 @@ a:focus-visible,
 [data-theme="light"] .header::after { opacity: 0.18; }
 
 /* ── Menu lateral das telas do professor no computador ──────────────────
-   No painel ele está no HTML; nas telas de um aluno o desk.js injeta.
+   Só nas telas de um aluno: quem injeta é o desk.js.
    --side é a largura reservada na página (0 quando não há menu).        */
 .desk-side { display: none; }
 @media (min-width: 1024px) {
   html { --side: 0px; }
+  /* Sem isto o navegador usa Arial em botões e campos, diferente do resto */
+  html[data-page] :is(button, input, select, textarea) { font-family: inherit; }
+  html[data-page] select option { font-size: 1.1rem; }
   html.has-side { --side: 248px; }
   html.has-side body { padding-left: var(--side); }
   .desk-side {
@@ -258,6 +261,4 @@ a:focus-visible,
   }
   .ds-link:hover { background: rgba(var(--mf-rgb), 0.07); color: var(--text, #f0f0f0); }
   .ds-link.on { background: rgba(var(--mf-rgb), 0.14); color: var(--mf-accent); }
-  .ds-status { padding: 0 14px 8px; font-size: 0.95rem; }
-  .ds-foot { margin-top: auto; padding-top: 20px; }
 }

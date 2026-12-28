@@ -457,7 +457,7 @@
        uma tabela — uma linha por aluno, tudo visível sem abrir nada.
        Os links são <a> de verdade para o Ctrl+clique abrir em nova aba.
        ================================================================= */
-    .desk-head, .list-count, .desk-only { display: none; }
+    .desk-bar, .desk-head, .list-count, .desk-only { display: none; }
     .layout { display: block; }
     @media (min-width: 1024px) {
       /* Largura máxima do conteúdo: num monitor grande sobra margem dos lados
@@ -471,6 +471,25 @@
       body { padding-bottom: 0; }
       .header, .fab { display: none; }
 
+      .desk-bar {
+        display: flex; align-items: center; justify-content: space-between; height: 72px;
+        padding: 0 var(--desk-pad); background: #0c1016; border-bottom: 1px solid #1e2630;
+      }
+      .desk-brand { font-size: 1.45rem; font-weight: 800; }
+      .desk-brand span { color: #00d5ff; }
+      .desk-ghost { background: none; border: none; color: #aab3bd; font-size: 1.12rem; font-weight: 600; cursor: pointer; padding: 10px 0; }
+      .desk-ghost:hover { color: #fff; }
+      .desk-actions { display: flex; gap: 12px; }
+      .desk-second {
+        background: #161d26; color: #f0f0f0; border: 1px solid #2a3442; border-radius: 14px;
+        padding: 15px 26px; font-size: 1.15rem; font-weight: 700; cursor: pointer; white-space: nowrap;
+      }
+      .desk-second:hover { border-color: #00d5ff; }
+      .self-sub { color: #9aa3ad; font-size: 1.1rem; margin: -6px 0 20px; }
+      .self-status { margin-bottom: 16px; font-size: 1.1rem; }
+      #selfModal .r-actions { grid-template-columns: 1fr 1fr; }
+      .r-act.main { grid-column: 1 / -1; background: #00d5ff; border-color: #00d5ff; color: #000; }
+      .r-act.main:hover { background: #66e6ff; color: #000; }
       .desk-head { grid-area: head; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
       .desk-greet { font-size: 2.1rem; font-weight: 700; line-height: 1.2; }
       .desk-date { color: #9aa3ad; font-size: 1.15rem; margin-top: 4px; }
@@ -495,7 +514,7 @@
       .layout > .summary-bar { grid-area: summary; }
       .layout > .side { grid-area: side; display: flex; flex-direction: column; gap: 20px; }
       .layout > #listSection { grid-area: list; }
-      #selfCard { display: none; } /* está no menu lateral */
+      #selfCard { display: none; } /* no desktop abre pelo botão "Meu treino" */
       .layout:has(#alertsSection[style*="none"]) > .side { display: none; }
       .layout .section-title { font-size: 1.4rem; font-weight: 700; color: #f0f0f0; text-transform: none; letter-spacing: 0; }
       .layout .section { max-width: none; margin: 0; padding: 0; overflow: visible; }
@@ -615,17 +634,18 @@
       .link-btn:hover { text-decoration: underline; }
 
       .r-act {
-        display: inline-flex; align-items: center; padding: 10px 16px; border-radius: 10px;
-        border: 1px solid #2a3442; color: #c9d1d9; background: #0c1015; text-decoration: none;
-        font-family: inherit; font-size: var(--fs-xs); font-weight: 600; white-space: nowrap; cursor: pointer;
-        transition: border-color 0.12s, color 0.12s;
+        display: flex; align-items: center; justify-content: center; min-height: 58px; padding: 12px 16px;
+        border-radius: 14px; border: 1px solid #2c3745; color: #f0f0f0; background: #1a222c;
+        font-size: 1.2rem; font-weight: 600; line-height: 1.2; cursor: pointer;
+        transition: border-color 0.12s, background 0.12s, color 0.12s;
       }
-      .r-act:hover { border-color: #00d5ff; color: #00d5ff; }
+      .r-act:hover { border-color: #00d5ff; background: #10303a; }
       .st-table .act-toggle { width: 36px; height: 36px; border-radius: 8px; }
       .st-table .act-toggle:hover { background: #1b2027; color: #00d5ff; }
       .st-table tr.open td { border-bottom-color: transparent; }
-      .st-table tr.act-row td { padding-top: 0; }
-      .r-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+      .st-table tr.open td, .st-table tr.act-row td, .st-table tbody tr.act-row:hover td { background: #141b23; }
+      .st-table tr.act-row td { padding: 4px 20px 22px; }
+      .r-actions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 
       .c-manage { white-space: nowrap; }
       .r-manage { display: flex; align-items: center; gap: 12px; justify-content: flex-end; }
@@ -681,13 +701,11 @@
     <div class="loading-text">Carregando...</div>
   </div>
 
-  <!-- Menu lateral: só no desktop (no celular quem aparece é o .header) -->
-  <nav class="desk-side">
-    <a class="ds-brand" href="professor.html">MeuTreino <span>Pro</span></a>
-    <a class="ds-link on" href="professor.html" aria-current="page">Todos os alunos</a>
-    <div id="deskSelf"></div>
-    <div class="ds-foot"><button class="ds-link" onclick="openLogoutModal()">Sair</button></div>
-  </nav>
+  <!-- Barra do topo: só no desktop (no celular quem aparece é o .header) -->
+  <div class="desk-bar">
+    <div class="desk-brand">MeuTreino <span>Pro</span></div>
+    <button class="desk-ghost" onclick="openLogoutModal()">Sair</button>
+  </div>
 
   <div class="header">
     <button class="logout-btn" onclick="openLogoutModal()">Sair</button>
@@ -698,7 +716,10 @@
   <div class="layout" id="layout">
   <div class="desk-head">
     <div><div class="desk-greet" id="deskGreeting"></div><div class="desk-date" id="deskDate"></div></div>
+    <div class="desk-actions">
+    <button class="desk-second" onclick="openSelfModal()">Meu treino</button>
     <button class="desk-primary" onclick="openCreateModal()" title="Atalho: N">Novo aluno<span class="kbd">N</span></button>
+    </div>
   </div>
   <!-- Resumo do dia (primeira dobra) -->
   <div class="summary-bar" id="summaryBar"></div>
@@ -756,6 +777,16 @@
       <button class="submit-btn" id="addReminderBtn" onclick="addReminder()">Adicionar lembrete</button>
       <div class="reminder-hint" id="reminderHint"></div>
       <button class="modal-close" onclick="closeReminders()">Fechar</button>
+    </div>
+  </div>
+
+  <!-- Meu treino (desktop): o treino do próprio professor -->
+  <div class="modal" id="selfModal">
+    <div class="modal-content">
+      <h3>Meu treino</h3>
+      <p class="self-sub">O seu próprio treino, separado dos alunos.</p>
+      <div id="deskSelf"></div>
+      <button class="modal-close" onclick="closeSelfModal()">Fechar</button>
     </div>
   </div>
 
@@ -1466,12 +1497,12 @@ function getBirthdayInfo(birthDate) {
 // cadastro de aluno à parte, então não ocupa vaga no limite de alunos.
 function renderSelfCard() {
   const box = document.getElementById('selfCard');
-  const menu = document.getElementById('deskSelf'); // no desktop vira parte do menu lateral
+  const menu = document.getElementById('deskSelf'); // desktop: conteúdo do modal "Meu treino"
   if (!selfProfile) { box.innerHTML = menu.innerHTML = ''; return; }
   const id = selfProfile.id;
-  menu.innerHTML = '<div class="ds-label">Meu treino</div>'
-    + (sessionsMap[id] ? `<div class="ds-status r-today">${deskTodayCell(id)}</div>` : '')
-    + actItems('self', id).map(([label], i) => `<button type="button" class="ds-link" onclick="runAct('self','${id}',${i})">${label}</button>`).join('');
+  menu.innerHTML = (sessionsMap[id] ? `<div class="self-status r-today">${deskTodayCell(id)}</div>` : '')
+    + '<div class="r-actions">' + actItems('self', id).map(([label], i) =>
+      `<button type="button" class="r-act${label === 'Treinar' ? ' main' : ''}" onclick="closeSelfModal();runAct('self','${id}',${i})">${label}</button>`).join('') + '</div>';
   box.innerHTML = `
     <div class="student-card self-card ${actIsOpen('self', id) ? 'open' : ''}">
       <div class="student-info">
@@ -1932,6 +1963,9 @@ function openCreateModal() {
 function closeCreateModal() {
   document.getElementById('createModal').classList.remove('show');
 }
+
+function openSelfModal() { document.getElementById('selfModal').classList.add('show'); }
+function closeSelfModal() { document.getElementById('selfModal').classList.remove('show'); }
 
 function openLogoutModal() {
   document.getElementById('logoutModal').classList.add('show');

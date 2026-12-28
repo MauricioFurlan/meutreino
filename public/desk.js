@@ -11,8 +11,6 @@
 (function () {
   var page = (location.pathname.split('/').pop() || '').replace(/\.html$/, '') || 'index';
   document.documentElement.setAttribute('data-page', page);
-  // O painel já traz o menu lateral no próprio HTML.
-  if (page === 'professor') document.documentElement.classList.add('has-side');
 
   var params = new URLSearchParams(location.search);
   var aluno = params.get('aluno');
