@@ -61,6 +61,11 @@
       color: #999; font-size: var(--fs-2xs); padding: 4px 10px; border-radius: 12px; cursor: pointer;
     }
     .logout-btn:active { opacity: 0.6; }
+    /* Botão Voltar no fluxo do header: absoluto ele sobrepunha o título em telas estreitas */
+    .header .back-btn {
+      position: static; display: block; width: fit-content;
+      margin: 0 auto 10px 0;
+    }
     .tabs {
       display: flex;
       background: #101419;
@@ -552,7 +557,7 @@
   </div>
 
   <div class="header">
-    <button class="logout-btn" onclick="location.href='professor.html'" style="left:14px;right:auto;">← Voltar</button>
+    <button class="logout-btn back-btn" onclick="location.href='professor.html'">← Voltar</button>
     <h1>Olá Mauricio Furlan</h1>
     <div class="subtitle">Visualização do treinador</div>
   </div>
