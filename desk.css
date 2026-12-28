@@ -112,14 +112,15 @@
   html[data-page="treinos"] .bottom-bar .new-btn:hover { background: #66e6ff; }
   html[data-page="treinos"] .bottom-bar .import-btn:hover { border-color: #00d5ff; }
   html[data-page="treinos"] #plansList {
-    display: grid; gap: 16px; align-items: start;
+    display: grid; gap: 16px; grid-auto-rows: 1fr; /* todos os cards do mesmo tamanho */
     grid-template-columns: repeat(auto-fill, minmax(410px, 1fr));
   }
   html[data-page="treinos"] #plansList > * { margin: 0; }
+  html[data-page="treinos"] .plan-card { display: flex; flex-direction: column; }
   html[data-page="treinos"] .plan-title { font-size: 1.5rem; }
   html[data-page="treinos"] .plan-meta { margin-top: 14px; color: #c3cad2; }
   html[data-page="treinos"] .plan-days { color: #8b949e; }
-  html[data-page="treinos"] .plan-actions { margin-top: 20px; }
+  html[data-page="treinos"] .plan-actions { margin-top: auto; padding-top: 20px; }
   html[data-page="treinos"] .plan-actions .action-btn { min-height: 48px; border-color: #2a3442; text-transform: none; letter-spacing: 0; font-size: 1.05rem; font-weight: 600; box-shadow: none; }
   html[data-page="treinos"] .plan-actions .action-btn.primary { background: rgba(0, 213, 255, 0.12); border-color: transparent; }
   html[data-page="treinos"] .plan-actions .action-btn.danger { flex: 0 0 50px; color: #f44336; }
