@@ -1650,7 +1650,8 @@ async function savePlan() {
         planId = data.id;
         document.getElementById('iaSection').hidden = false;
         document.getElementById('heading').textContent = 'Editar Treino';
-        history.replaceState(null, '', 'editor.html?plan=' + encodeURIComponent(planId));
+        history.replaceState(null, '', 'editor.html?plan=' + encodeURIComponent(planId)
+          + (studentId ? '&aluno=' + encodeURIComponent(studentId) : '&invite=' + encodeURIComponent(inviteId)));
       }
     }
 

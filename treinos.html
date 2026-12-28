@@ -639,7 +639,7 @@ function renderPlans() {
         </div>
         <div class="plan-actions">
           <button class="action-btn" onclick="viewPlan('${p.id}')">👁 Ver</button>
-          <button class="action-btn primary" onclick="location.href='editor.html?plan=${p.id}'">✏️ Editar</button>
+          <button class="action-btn primary" onclick="location.href='editor.html?plan=${p.id}&${newPlanEditorParam}'">✏️ Editar</button>
           <button class="action-btn danger" onclick="deletePlan('${p.id}')" title="Excluir">×</button>
         </div>
       </div>
@@ -1000,7 +1000,7 @@ function mostrarResultadoIA(titulo, nota) {
   // Só a versão nova da função sabe ajustar (justificativa em blocos).
   document.getElementById('iaAjusteBox').style.display = typeof iaTreino.justificativa === 'object' ? '' : 'none';
   const id = iaLastDraftId;
-  document.getElementById('iaEditBtn').onclick = () => { location.href = 'editor.html?plan=' + encodeURIComponent(id); };
+  document.getElementById('iaEditBtn').onclick = () => { location.href = 'editor.html?plan=' + encodeURIComponent(id) + '&' + newPlanEditorParam; };
   document.querySelector('#iaModal .modal-content').scrollTop = 0;
 }
 
