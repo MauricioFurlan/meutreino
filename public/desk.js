@@ -2,7 +2,7 @@
 // desk.js — telas do professor no computador
 // 1. Marca <html data-page="..."> já no <head>, para o desk.css aplicar o
 //    layout de cada tela sem piscar.
-// 2. Quando a URL tem ?aluno= ou ?invite=, injeta no cabeçalho a navegação
+// 2. Quando a URL tem ?aluno= ou ?invite=, injeta o menu lateral com a navegação
 //    entre as telas daquele aluno (Resultados, Treinos, Anamnese, Anotações).
 //    No celular ela fica escondida pelo CSS; no desktop o professor pula de
 //    uma tela para outra sem voltar ao painel a cada vez.
@@ -11,6 +11,8 @@
 (function () {
   var page = (location.pathname.split('/').pop() || '').replace(/\.html$/, '') || 'index';
   document.documentElement.setAttribute('data-page', page);
+  // O painel já traz o menu lateral no próprio HTML.
+  if (page === 'professor') document.documentElement.classList.add('has-side');
 
   var params = new URLSearchParams(location.search);
   var aluno = params.get('aluno');
@@ -28,14 +30,16 @@
   if (!aluno) items.shift();        // convite pendente ainda não tem resultados
   var current = page === 'editor' ? 'treinos' : page;
 
+  document.documentElement.classList.add('has-side');
+
   function build() {
-    var header = document.querySelector('.header');
-    if (!header || header.querySelector('.desk-nav')) return;
+    if (document.querySelector('.desk-side')) return;
     var nav = document.createElement('nav');
-    nav.className = 'desk-nav';
-    var html = '<a class="desk-nav-home" href="professor.html">Painel</a><span class="desk-nav-sep"></span>';
+    nav.className = 'desk-side';
+    var html = '<a class="ds-brand" href="professor.html">MeuTreino <span>Pro</span></a>' +
+      '<a class="ds-link" href="professor.html">Todos os alunos</a><div class="ds-label">Este aluno</div>';
     items.forEach(function (it) {
-      html += '<a href="' + it[0] + '.html?' + qs + '"' + (it[0] === current ? ' class="on" aria-current="page"' : '') + '>' + it[1] + '</a>';
+      html += '<a class="ds-link' + (it[0] === current ? ' on" aria-current="page' : '') + '" href="' + it[0] + '.html?' + qs + '">' + it[1] + '</a>';
     });
     nav.innerHTML = html;
     // O editor não salva sozinho: sair por aqui perderia o que foi digitado.
@@ -45,7 +49,7 @@
         if (a && !confirm('Sair do editor? O que não foi salvo será perdido.')) e.preventDefault();
       });
     }
-    header.appendChild(nav);
+    document.body.appendChild(nav);
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build);

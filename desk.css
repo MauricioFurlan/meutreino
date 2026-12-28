@@ -14,32 +14,33 @@
    · Sem ícones novos (regra do projeto).
    ===================================================================== */
 
-.desk-nav { display: none; }
-
 @media (min-width: 1024px) {
 
-  /* Margem lateral de todas as telas: 32px no notebook e, em monitor grande,
-     o que sobrar depois da largura máxima. O editor mostra a semana inteira
-     lado a lado, então é o único que pode ir além. */
-  html[data-page] { --desk-pad: max(32px, calc((100vw - 1376px) / 2)); }
-  html[data-page="editor"] { --desk-pad: max(32px, calc((100vw - 1840px) / 2)); }
+  /* Letras de monitor: um degrau bem acima do celular em todas as telas */
+  html[data-page] {
+    --fs-2xs: 0.92rem; --fs-xs: 1rem;    --fs-sm: 1.05rem;
+    --fs-base: 1.1rem; --fs-md: 1.12rem; --fs-lg: 1.2rem;
+    --fs-xl: 1.3rem;   --fs-2xl: 1.6rem; --fs-3xl: 1.9rem;
+    --desk-pad: max(36px, calc((100vw - var(--side, 0px) - 1680px) / 2));
+  }
 
   /* ── Cabeçalho comum: barra fixa no topo ─────────────────────────── */
   html[data-page] body { padding-bottom: 0; }
   html[data-page] .header {
     position: sticky; top: 0; z-index: 800;
-    display: flex; align-items: center; gap: 14px;
-    max-width: none; margin: 0; height: 64px; padding: 0 var(--desk-pad);
+    display: flex; align-items: center; gap: 18px;
+    max-width: none; margin: 0; height: 88px; padding: 0 var(--desk-pad);
     text-align: left; overflow: visible;
-    background: var(--bg-header, #0d1016);
+    background: var(--bg-body, #08090c); border-bottom: 1px solid var(--border, #1e2630); box-shadow: none;
   }
   html[data-page] .header::after { display: none; }
   html[data-page] .header h1 {
-    padding: 0; margin: 0; font-size: 1.15rem; white-space: nowrap;
+    padding: 0; margin: 0; font-size: 1.9rem; font-weight: 700; white-space: nowrap;
+    color: var(--text, #f0f0f0); text-transform: none; letter-spacing: 0;
   }
   html[data-page] .header .subtitle {
-    margin: 0; padding-left: 14px; border-left: 1px solid var(--border, #232a33);
-    color: var(--text-muted, #9aa3ad); font-size: 0.95rem; white-space: nowrap;
+    margin: 0; padding-left: 18px; border-left: 1px solid var(--border, #232a33);
+    color: var(--text-muted, #9aa3ad); font-size: 1.2rem; white-space: nowrap;
     overflow: hidden; text-overflow: ellipsis; min-width: 0;
   }
   /* O "Voltar" absoluto do celular vira o primeiro item da barra */
@@ -49,23 +50,27 @@
   }
   html[data-page] .header > .nav-btn:hover,
   html[data-page] .header > .logout-btn:hover { color: var(--text, #f0f0f0); border-color: var(--text-muted, #9aa3ad); }
-  /* Com a navegação do aluno, o Painel já faz o papel do Voltar */
+  /* Com o menu lateral, "Todos os alunos" já faz o papel do Voltar */
   html.coach-ctx[data-page] .header > .nav-btn.left,
   html.coach-ctx[data-page] .header > .logout-btn { display: none; }
 
-  .desk-nav {
-    display: flex; align-items: center; gap: 4px; margin-left: auto; flex-shrink: 0;
-  }
-  .desk-nav a {
-    color: var(--text-muted, #9aa3ad); text-decoration: none; font-size: 0.9rem; font-weight: 600;
-    padding: 8px 14px; border-radius: 9px; white-space: nowrap;
-  }
-  .desk-nav a:hover { color: var(--text, #f0f0f0); background: var(--bg-secondary, #161b22); }
-  .desk-nav a.on { color: var(--text-dark, #000); background: var(--accent, #00d5ff); }
-  .desk-nav-sep { width: 1px; height: 22px; background: var(--border, #232a33); margin: 0 6px; }
 
   /* Modais um pouco mais largos e com hover */
-  html[data-page] .modal-content { max-width: 520px; }
+  html[data-page] .modal { align-items: center; padding: 24px; background: rgba(0, 0, 0, 0.72); }
+  html[data-page] .modal-content { max-width: 600px; border-radius: 20px; }
+
+  /* ── Acabamento comum dos cards ──────────────────────────────────── */
+  html[data-page] :is(.exercise-card, .resume-card, .plan-card, .form-card, .opt-card, .mode-card, .ia-card, .day-accordion, .timeline-item, .kpi, .note-section, .chart-container) {
+    border-radius: 18px; border-color: var(--border, #1e2630); box-shadow: none;
+  }
+  html[data-page] :is(.exercise-card, .resume-card, .plan-card, .form-card, .ia-card) { padding: 24px; }
+  /* Títulos em branco: o ciano fica para o que se clica e para os números */
+  html[data-page] :is(.exercise-name, .resume-card h3, .form-card h3, .chart-title, .day-name, .section-title, .note-section-title) {
+    color: var(--text, #f0f0f0); text-transform: none; letter-spacing: 0; font-weight: 700;
+  }
+  html[data-page] :is(.exercise-name, .resume-card h3, .form-card h3) { font-size: 1.3rem; margin-bottom: 14px; }
+  html[data-page] :is(.section-title, .chart-title) { font-size: 1.35rem; }
+  html[data-page] .tabs .tab, html[data-page] .view-btn { font-size: 1.08rem; }
   html[data-page] .modal-close:hover { color: var(--text, #f0f0f0); }
 
   /* =================================================================
@@ -83,7 +88,7 @@
   html[data-page="treinos"] body > .section:has(#iaOpenBtn) {
     grid-area: intro; display: flex; align-items: center; gap: 16px; padding-bottom: 0;
   }
-  html[data-page="treinos"] .hint { margin: 0; flex: 1; padding: 0; background: none; border: none; font-size: 0.9rem; }
+  html[data-page="treinos"] .hint { margin: 0; flex: 1; padding: 0; background: none; border: none; font-size: 1.1rem; }
   html[data-page="treinos"] .ia-open-btn { margin: 0; width: auto; flex-shrink: 0; padding: 12px 18px; }
   html[data-page="treinos"] body > .section:has(#plansList) { grid-area: list; padding: 24px var(--desk-pad) 48px; }
   html[data-page="treinos"] .bottom-bar {
@@ -95,9 +100,17 @@
   html[data-page="treinos"] .bottom-bar .import-btn:hover { border-color: #00d5ff; }
   html[data-page="treinos"] #plansList {
     display: grid; gap: 16px; align-items: start;
-    grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(440px, 1fr));
   }
   html[data-page="treinos"] #plansList > * { margin: 0; }
+  html[data-page="treinos"] .plan-title { font-size: 1.5rem; }
+  html[data-page="treinos"] .plan-meta { margin-top: 14px; color: #c3cad2; }
+  html[data-page="treinos"] .plan-days { color: #8b949e; }
+  html[data-page="treinos"] .plan-actions { margin-top: 20px; }
+  html[data-page="treinos"] .plan-actions .action-btn { min-height: 48px; border-color: #2a3442; text-transform: none; letter-spacing: 0; font-size: 1.05rem; font-weight: 600; box-shadow: none; }
+  html[data-page="treinos"] .plan-actions .action-btn.primary { background: rgba(0, 213, 255, 0.12); border-color: transparent; }
+  html[data-page="treinos"] .plan-actions .action-btn.danger { flex: 0 0 50px; color: #f44336; }
+  html[data-page="treinos"] .plan-card.active { border-color: #2f6b35; background: #111a15; }
   html[data-page="treinos"] #plansList > .empty-state { grid-column: 1 / -1; }
   html[data-page="treinos"] .action-btn:hover { border-color: #00d5ff; color: #00d5ff; }
   /* Visualizar treino: a ficha inteira lado a lado, um dia por coluna */
@@ -147,20 +160,27 @@
   /* Dia: os resumos viram uma faixa de blocos; os exercícios, uma grade */
   html[data-page="treinador"] .day-content.active {
     display: grid; gap: 14px; padding: 0; align-items: start;
-    grid-template-columns: repeat(auto-fill, minmax(400px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(440px, 1fr));
   }
   html[data-page="treinador"] .day-content > :not(.exercise-card) { grid-column: 1 / -1; }
   /* desk.js junta os resumos do dia numa faixa só */
   html[data-page="treinador"] .summary-row { display: flex; flex-wrap: wrap; gap: 12px; }
-  html[data-page="treinador"] .summary-row > .summary { flex: 1 1 auto; margin: 0 !important; }
+  html[data-page="treinador"] .summary-row > .summary { flex: 1 1 auto; margin: 0 !important; padding: 18px 22px; border-radius: 16px; background: #101419; border: 1px solid #1e2630; font-size: 1.12rem; }
   html[data-page="treinador"] .day-content > .exercise-card { margin: 0; }
+  html[data-page="treinador"] .set-row { padding: 10px 0; border-bottom-color: #1b222b; }
+  html[data-page="treinador"] .set-value { font-size: 1.2rem; }
+  html[data-page="treinador"] .chart-btn { padding: 9px 16px; border-radius: 10px; }
+  html[data-page="treinador"] .view-btn { padding: 12px 24px; flex: none; }
+  html[data-page="treinador"] .presence-calendar { max-width: 400px; gap: 6px; }
+  html[data-page="treinador"] .cal-day { max-width: 42px; max-height: 42px; font-size: 1.02rem; }
+  html[data-page="treinador"] .cal-day.future { color: #3b4552; }
   html[data-page="treinador"] .chart-btn:hover { background: rgba(0, 213, 255, 0.08); }
   /* Semanal e mensal: os cards têm alturas bem diferentes, então se encaixam
      em colunas, sem buraco embaixo dos menores */
   html[data-page="treinador"] .resume-section > .resume-nav { margin-bottom: 18px; justify-content: flex-start; gap: 16px; }
   html[data-page="treinador"] #weeklyContent,
   html[data-page="treinador"] #monthlyContent {
-    columns: 3 360px; column-gap: 16px;
+    columns: 3 420px; column-gap: 16px;
   }
   html[data-page="treinador"] #weeklyContent > .resume-card,
   html[data-page="treinador"] #monthlyContent > .resume-card { break-inside: avoid; margin: 0 0 16px; }
@@ -177,9 +197,9 @@
   html[data-page="anamnese"] .info-wrap,
   html[data-page="anamnese"] .panel { max-width: none; margin: 0; }
   html[data-page="anamnese"] .tabs {
-    padding: 16px var(--desk-pad); gap: 8px; justify-content: flex-start; background: none; border: none;
+    padding: 24px var(--desk-pad); gap: 8px; justify-content: flex-start; background: none; border: none;
   }
-  html[data-page="anamnese"] .tabs .tab { flex: none; padding: 10px 22px; }
+  html[data-page="anamnese"] .tabs .tab { flex: none; padding: 12px 24px; }
   html[data-page="anamnese"] .tabs .tab:hover:not(.active) { color: var(--text, #f0f0f0); }
   html[data-page="anamnese"] .info-wrap { padding: 0 var(--desk-pad) !important; }
   html[data-page="anamnese"] .info-bar { gap: 8px 24px; padding: 0; margin: 0; background: none; border: none; justify-content: flex-end; }
@@ -195,14 +215,26 @@
   html[data-page="anamnese"] .info-wrap { grid-area: info; align-self: center; }
   html[data-page="anamnese"] body > .panel { grid-area: panel; }
   /* Formulário em colunas (os cartões se encaixam como num mural) */
-  html[data-page="anamnese"] #assessmentForm { columns: 3 380px; column-gap: 16px; }
+  html[data-page="anamnese"] #assessmentForm { columns: 3 420px; column-gap: 16px; }
   html[data-page="anamnese"] #assessmentForm > .form-card { break-inside: avoid; display: inline-block; width: 100%; margin: 0 0 16px; }
   html[data-page="anamnese"] #assessmentForm > .submit-btn,
   html[data-page="anamnese"] #assessmentForm > .modal-close { column-span: all; }
   html[data-page="anamnese"] #assessmentForm > .submit-btn { max-width: 360px; display: block; margin: 8px 0 0 auto; }
+  html[data-page="anamnese"] .field-row { gap: 14px; margin-bottom: 16px; }
+  html[data-page="anamnese"] .field label { text-transform: none; font-size: 1rem; margin-bottom: 6px; }
+  html[data-page="anamnese"] .field :is(input, select, textarea) { font-size: 1.12rem; padding: 12px 14px; border-radius: 12px; }
+  html[data-page="anamnese"] .field :is(input, select) { height: 50px; }
+  html[data-page="anamnese"] .field textarea { min-height: 84px; }
+  html[data-page="anamnese"] .timeline-item { padding: 22px 24px; }
+  html[data-page="anamnese"] .timeline-date { font-size: 1.35rem; }
+  html[data-page="anamnese"] .kpi-grid { gap: 14px; }
+  html[data-page="anamnese"] .kpi { padding: 18px 20px; }
+  html[data-page="anamnese"] .kpi-label { text-transform: none; letter-spacing: 0; }
+  html[data-page="anamnese"] .kpi-value { font-size: 2rem; }
+  html[data-page="anamnese"] .chart-container { padding: 20px; }
   /* Histórico */
   html[data-page="anamnese"] #historyList {
-    display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
   }
   html[data-page="anamnese"] #historyList > * { margin: 0; }
   html[data-page="anamnese"] #historyList > :not(.timeline-item) { grid-column: 1 / -1; }
@@ -253,13 +285,16 @@
   html[data-page="anotacoes"] #panelEditor { grid-area: editor; padding: 16px 0 0 var(--desk-pad); }
   html[data-page="anotacoes"] #panelPreview {
     grid-area: preview; padding: 16px var(--desk-pad) 48px 0; align-self: start;
-    position: sticky; top: 64px; max-height: calc(100vh - 64px); overflow-y: auto;
+    position: sticky; top: 88px; max-height: calc(100vh - 88px); overflow-y: auto;
   }
-  html[data-page="anotacoes"] .toolbar { border: 1px solid var(--border, #232a33); border-radius: 12px; padding: 10px; }
+  html[data-page="anotacoes"] .toolbar { border: 1px solid var(--border, #232a33); border-radius: 16px; padding: 14px; gap: 8px; }
+  html[data-page="anotacoes"] .tb-btn { padding: 9px 14px; border-radius: 10px; border-color: var(--border, #2a3442); }
+  html[data-page="anotacoes"] .note-render .note-section { padding: 20px 24px; margin-bottom: 14px; }
+  html[data-page="anotacoes"] .note-render .note-section-title { font-size: 1.3rem; }
   html[data-page="anotacoes"] .editor-wrap { padding: 12px 0; }
   html[data-page="anotacoes"] .preview-wrap { padding: 0; }
   html[data-page="anotacoes"] .last-saved { text-align: left; padding-left: 0; padding-right: 0; }
-  html[data-page="anotacoes"] #panelEditor textarea { height: calc(100vh - 330px); min-height: 320px; }
+  html[data-page="anotacoes"] #panelEditor textarea { font-size: 1.15rem; padding: 20px 22px; border-radius: 16px; height: calc(100vh - 400px); min-height: 320px; }
   html[data-page="anotacoes"] .save-bar {
     grid-area: save; display: flex !important; position: static; max-width: none; margin: 0;
     padding: 20px var(--desk-pad) 0 0; background: none; border: none; justify-content: flex-end; align-items: center; gap: 10px;
@@ -304,18 +339,32 @@
   /* Pedido e botão lado a lado; o resultado abre embaixo */
   html[data-page="editor"] .ia-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; align-items: stretch; }
   html[data-page="editor"] .ia-card > * { grid-column: 1 / -1; }
-  html[data-page="editor"] .ia-card > textarea { grid-column: 1; margin-bottom: 0; min-height: 52px; height: 52px; }
+  html[data-page="editor"] .ia-card > textarea { grid-column: 1; margin-bottom: 0; min-height: 52px; height: 56px; }
   html[data-page="editor"] .ia-card > .ia-btn { grid-column: 2; width: auto; margin: 10px 0 0; padding: 0 28px; }
   /* Os dias deixam de ser sanfona: ficam todos abertos, lado a lado */
   html[data-page="editor"] #daysContainer {
     grid-area: days; padding: 20px var(--desk-pad) 0;
     display: grid; gap: 16px; align-items: start;
-    grid-template-columns: repeat(auto-fill, minmax(440px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(480px, 1fr));
   }
   html[data-page="editor"] .day-accordion { margin: 0; }
   /* Com coluna larga, o tipo da série cabe inteiro ("FEEDER", "ATIVAÇÃO") */
   html[data-page="editor"] .set-item,
-  html[data-page="editor"] .set-head { grid-template-columns: 82px 1fr 52px 64px 1.4fr 24px; gap: 6px; }
+  html[data-page="editor"] .set-head { grid-template-columns: 102px 1fr 60px 70px 1.2fr 26px; gap: 8px; }
+  html[data-page="editor"] .set-item input { font-size: 16px; padding: 10px 4px; border-radius: 9px; }
+  html[data-page="editor"] .set-item .set-type-input { font-size: 15px; }
+  html[data-page="editor"] .exercise-item { padding: 18px; border-radius: 14px; }
+  html[data-page="editor"] .exercise-top input { font-size: 1.2rem; font-weight: 600; padding: 12px 14px; border-radius: 10px; }
+  html[data-page="editor"] .exercise-extras { gap: 8px; }
+  html[data-page="editor"] .exercise-extras input { font-size: 16px; padding: 10px 12px; border-radius: 9px; }
+  html[data-page="editor"] .day-subtitle-input { font-size: 1.08rem; padding: 12px 14px; border-radius: 10px; }
+  html[data-page="editor"] .day-name { font-size: 1.45rem; }
+  html[data-page="editor"] .day-header { padding: 20px 22px 14px; align-items: baseline; }
+  html[data-page="editor"] .day-body { padding: 0 16px 18px; }
+  html[data-page="editor"] .chip { padding: 6px 12px; border-color: #2a3442; }
+  html[data-page="editor"] .add-btn { padding: 12px; border-radius: 10px; border-color: #3a4654; }
+  html[data-page="editor"] .ex-action-btn { padding: 8px 12px; border-radius: 9px; }
+  html[data-page="editor"] .title-input { font-size: 1.4rem; }
   html[data-page="editor"] .day-header { cursor: default; justify-content: flex-start; gap: 12px; }
   html[data-page="editor"] .day-header .arrow { display: none; }
   html[data-page="editor"] .day-body { display: block; }

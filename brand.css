@@ -230,3 +230,34 @@ a:focus-visible,
 /* Tema claro não combina com brilho por cima do branco */
 [data-theme="light"] body::before { display: none; }
 [data-theme="light"] .header::after { opacity: 0.18; }
+
+/* ── Menu lateral das telas do professor no computador ──────────────────
+   No painel ele está no HTML; nas telas de um aluno o desk.js injeta.
+   --side é a largura reservada na página (0 quando não há menu).        */
+.desk-side { display: none; }
+@media (min-width: 1024px) {
+  html { --side: 0px; }
+  html.has-side { --side: 248px; }
+  html.has-side body { padding-left: var(--side); }
+  .desk-side {
+    position: fixed; left: 0; top: 0; bottom: 0; width: 248px; z-index: 850;
+    display: flex; flex-direction: column; gap: 4px; padding: 28px 16px 20px; overflow-y: auto;
+    background: var(--bg-header, #0c1016); border-right: 1px solid var(--border, #1e2630);
+  }
+  .ds-brand {
+    font-size: 1.45rem; font-weight: 800; letter-spacing: 0.2px; color: var(--text, #f0f0f0);
+    text-decoration: none; padding: 0 14px 26px; white-space: nowrap;
+  }
+  .ds-brand span { color: var(--mf-accent); }
+  .ds-label { font-size: 0.85rem; font-weight: 700; color: var(--text-muted2, #7d8792); padding: 22px 14px 8px; }
+  .ds-link {
+    display: block; width: 100%; text-align: left; text-decoration: none; cursor: pointer;
+    background: none; border: none; border-radius: 12px; padding: 12px 14px;
+    font-family: inherit; font-size: 1.08rem; font-weight: 600; color: var(--text-muted, #aab3bd);
+    transition: background 0.12s, color 0.12s;
+  }
+  .ds-link:hover { background: rgba(var(--mf-rgb), 0.07); color: var(--text, #f0f0f0); }
+  .ds-link.on { background: rgba(var(--mf-rgb), 0.14); color: var(--mf-accent); }
+  .ds-status { padding: 0 14px 8px; font-size: 0.95rem; }
+  .ds-foot { margin-top: auto; padding-top: 20px; }
+}

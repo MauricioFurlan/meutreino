@@ -457,76 +457,71 @@
        uma tabela — uma linha por aluno, tudo visível sem abrir nada.
        Os links são <a> de verdade para o Ctrl+clique abrir em nova aba.
        ================================================================= */
-    .desk-bar, .list-count, .desk-only { display: none; }
+    .desk-head, .list-count, .desk-only { display: none; }
     .layout { display: block; }
     @media (min-width: 1024px) {
       /* Largura máxima do conteúdo: num monitor grande sobra margem dos lados
          em vez de esticar tudo. */
-      :root { --desk-pad: max(32px, calc((100vw - 1376px) / 2)); }
+      :root {
+        --desk-pad: max(36px, calc((100vw - var(--side, 0px) - 1680px) / 2));
+        --fs-2xs: 0.92rem; --fs-xs: 1rem;    --fs-sm: 1.05rem;
+        --fs-base: 1.1rem; --fs-md: 1.12rem; --fs-lg: 1.2rem;
+        --fs-xl: 1.3rem;   --fs-2xl: 1.6rem; --fs-3xl: 1.9rem;
+      }
       body { padding-bottom: 0; }
       .header, .fab { display: none; }
 
-      .desk-bar {
-        display: flex; align-items: center; gap: 24px;
-        position: sticky; top: 0; z-index: 800; height: 64px; padding: 0 var(--desk-pad);
-        background: rgba(13, 16, 22, 0.92); backdrop-filter: blur(8px);
-        border-bottom: 1px solid #232a33;
-      }
-      .desk-brand { font-size: 1.15rem; font-weight: 800; letter-spacing: 0.5px; color: #f0f0f0; white-space: nowrap; }
-      .desk-brand span { color: #00d5ff; }
-      .desk-greet { color: #9aa3ad; font-size: var(--fs-base); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-      .desk-bar-actions { margin-left: auto; display: flex; gap: 10px; align-items: center; }
+      .desk-head { grid-area: head; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+      .desk-greet { font-size: 2.1rem; font-weight: 700; line-height: 1.2; }
+      .desk-date { color: #9aa3ad; font-size: 1.15rem; margin-top: 4px; }
       .desk-primary {
-        background: #00d5ff; color: #000; border: none; border-radius: 10px;
-        padding: 10px 18px; font-size: var(--fs-base); font-weight: 700; cursor: pointer;
+        background: #00d5ff; color: #000; border: none; border-radius: 14px;
+        padding: 15px 26px; font-size: 1.15rem; font-weight: 700; white-space: nowrap; cursor: pointer;
       }
       .desk-primary:hover { background: #66e6ff; }
-      .desk-ghost {
-        background: none; color: #9aa3ad; border: 1px solid #2a3442; border-radius: 10px;
-        padding: 9px 16px; font-size: var(--fs-sm); font-weight: 600; cursor: pointer;
-      }
-      .desk-ghost:hover { color: #f0f0f0; border-color: #4a5664; }
       .kbd {
         display: inline-block; font-size: 0.72rem; color: #79818a; border: 1px solid #2a3442;
         border-radius: 5px; padding: 1px 6px; margin-left: 8px; font-weight: 600;
       }
       .desk-primary .kbd { color: rgba(0,0,0,0.6); border-color: rgba(0,0,0,0.25); }
 
-      /* Coluna única em telas médias; a partir de 1280px, Atenção e Meu treino
-         ficam numa coluna à direita (ver o fim do <style>). */
+      /* Coluna única em notebook, com a lista antes da Atenção (quem tem aviso já
+         vem no topo dela); em tela grande a Atenção vai para a direita. */
       .layout {
-        display: grid; gap: 24px; margin: 0; padding: 24px var(--desk-pad) 48px;
+        display: grid; gap: 28px; margin: 0; padding: 32px var(--desk-pad) 56px;
         grid-template-columns: minmax(0, 1fr);
-        grid-template-areas: "summary" "side" "list";
+        grid-template-areas: "head" "summary" "list" "side";
       }
       .layout > .summary-bar { grid-area: summary; }
       .layout > .side { grid-area: side; display: flex; flex-direction: column; gap: 20px; }
       .layout > #listSection { grid-area: list; }
+      #selfCard { display: none; } /* está no menu lateral */
+      .layout:has(#alertsSection[style*="none"]) > .side { display: none; }
+      .layout .section-title { font-size: 1.4rem; font-weight: 700; color: #f0f0f0; text-transform: none; letter-spacing: 0; }
       .layout .section { max-width: none; margin: 0; padding: 0; overflow: visible; }
 
-      .summary-bar { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 0; }
+      .summary-bar { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; padding: 0; }
       .summary-tile {
-        flex-direction: row; align-items: baseline; justify-content: flex-start; gap: 10px;
-        text-align: left; padding: 14px 18px; min-height: 0; border-radius: 12px;
+        text-align: left; padding: 22px 26px; min-height: 0; border-radius: 18px; gap: 6px;
         transition: border-color 0.15s, background 0.15s;
       }
       .summary-tile:hover { border-color: #3a4654; }
       .summary-tile.on { border-color: #00d5ff; }
-      .summary-tile .n { font-size: 1.6rem; }
-      .summary-tile .lbl { font-size: var(--fs-sm); color: #9aa3ad; }
+      .summary-tile .n { font-size: 2.6rem; }
+      .summary-tile .lbl { font-size: 1.12rem; font-weight: 500; color: #9aa3ad; }
 
       /* Atenção em telas médias: cards lado a lado, não empilhados */
-      #alertsList { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
+      #alertsList { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
       #alertsList > .alert-chips, #alertsList > .alerts-more { grid-column: 1 / -1; margin-bottom: 0; }
       /* Fundo neutro e a cor só na borda: com vários avisos juntos, os blocos
          vermelhos e amarelos inteiros brigavam com a tabela. */
       #alertsList .alert-card {
-        margin-bottom: 0; background: #101419; border-color: #232a33; border-left: 3px solid #00d5ff;
+        margin-bottom: 0; padding: 16px 18px; background: #101419; border-color: #1e2630; border-left: 4px solid #00d5ff;
       }
       #alertsList .alert-card.today { border-left-color: #ff9800; }
       #alertsList .alert-card.overdue { border-left-color: #f44336; }
-      #alertsList .alert-card .name { font-size: var(--fs-base); }
-      #alertsList .alert-item { font-size: var(--fs-xs); }
+      #alertsList .alert-card .name { font-size: 1.18rem; }
+      #alertsList .alert-item { font-size: 1.03rem; padding: 8px 0; }
       .alert-item.link:hover { color: #fff; }
       .alert-item.link:hover .go { text-decoration: underline; }
       .alert-chip:hover, .filter-chip:hover { border-color: #3a4654; }
@@ -535,17 +530,18 @@
       .list-toolbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
       .list-toolbar .list-head { margin: 0; }
       .list-toolbar .sort-btn { display: none; }
-      .list-toolbar .search-input { width: 280px; margin: 0; padding: 10px 12px; }
+      .list-toolbar .search-input { width: 320px; margin: 0; padding: 13px 16px; border-radius: 12px; }
+      .list-toolbar .filter-chip { padding: 11px 18px; border-radius: 22px; font-size: 1.02rem; }
       .list-toolbar .filter-chips { margin: 0; }
       .list-count { display: block; margin-left: auto; color: #79818a; font-size: var(--fs-xs); }
 
       /* Tabela de alunos */
       .st-table { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; font-size: var(--fs-sm); }
       .st-table th {
-        position: sticky; top: 64px; z-index: 5;
+        position: sticky; top: 0; z-index: 5;
         background: #0d1016; color: #79818a; text-align: left; font-weight: 700;
-        font-size: var(--fs-2xs); text-transform: uppercase; letter-spacing: 0.5px;
-        padding: 11px 14px; border-top: 1px solid #232a33; border-bottom: 1px solid #232a33;
+        font-size: 1rem;
+        padding: 15px 16px; border-top: 1px solid #232a33; border-bottom: 1px solid #232a33;
         white-space: nowrap;
       }
       .st-table th:first-child { border-left: 1px solid #232a33; border-top-left-radius: 14px; }
@@ -557,7 +553,7 @@
       .st-table th button:hover { color: #f0f0f0; }
       .st-table th button.on { color: #00d5ff; }
       .st-table td {
-        background: #101419; padding: 10px 14px; vertical-align: middle;
+        background: #101419; padding: 15px 16px; vertical-align: middle;
         border-bottom: 1px solid #1b2027;
       }
       .st-table td:first-child { border-left: 1px solid #232a33; }
@@ -569,10 +565,10 @@
 
       /* Faixa de estado na primeira célula, igual à borda dos cards do celular */
       .st-table td.c-name { box-shadow: inset 3px 0 0 #2a3540; }
-      .st-table .w-name { width: 31%; }
-      .st-table .w-today { width: 25%; }
+      .st-table .w-name { width: 30%; }
+      .st-table .w-today { width: 22%; }
       .st-table .w-seq { width: 13%; }
-      .st-table .w-manage { width: 180px; }
+      .st-table .w-manage { width: 208px; }
       .st-table tr.st-active td.c-name { box-shadow: inset 3px 0 0 #4caf50; }
       .st-table tr.st-expiring td.c-name { box-shadow: inset 3px 0 0 #ff9800; }
       .st-table tr.st-expired td.c-name { box-shadow: inset 3px 0 0 #f44336; }
@@ -580,8 +576,11 @@
       .st-table tr.pending td { background: #0b0e12; }
       .st-table tr.pending td.c-name { box-shadow: inset 3px 0 0 #00d5ff; }
 
+      .r-who { display: flex; align-items: center; gap: 14px; }
+      .r-who > div:last-child { min-width: 0; }
+      .st-table .student-avatar { width: 46px; height: 46px; font-size: 1.05rem; background: rgba(0, 213, 255, 0.1); }
       .r-name { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-      .r-name a { color: #f0f0f0; font-weight: 600; font-size: var(--fs-md); text-decoration: none; }
+      .r-name a { color: #f0f0f0; font-weight: 600; font-size: 1.22rem; text-decoration: none; }
       .r-name a:hover { color: #00d5ff; text-decoration: underline; }
       .r-sub { color: #79818a; font-size: var(--fs-xs); margin-top: 3px; }
       .r-tag {
@@ -616,7 +615,7 @@
       .link-btn:hover { text-decoration: underline; }
 
       .r-act {
-        display: inline-flex; align-items: center; padding: 6px 10px; border-radius: 8px;
+        display: inline-flex; align-items: center; padding: 10px 16px; border-radius: 10px;
         border: 1px solid #2a3442; color: #c9d1d9; background: #0c1015; text-decoration: none;
         font-family: inherit; font-size: var(--fs-xs); font-weight: 600; white-space: nowrap; cursor: pointer;
         transition: border-color 0.12s, color 0.12s;
@@ -640,19 +639,11 @@
       .r-edit:hover { color: #f0f0f0; text-decoration: underline; }
 
       .desk-only { display: block; }
-      .self-card { padding: 14px 16px; margin: 0; }
-      .self-card .student-info { padding: 0; }
-      .self-card .act-head { padding-right: 40px; }
-      .self-card .act-toggle { bottom: auto; right: -6px; top: 50%; margin-top: -18px; width: 36px; height: 36px; border-radius: 8px; }
-      .self-card .act-toggle:hover { background: #1b2027; color: #00d5ff; }
-      .self-card .action-btn { min-height: 38px; padding: 8px 10px; font-size: var(--fs-xs); font-weight: 600; border-color: #2a3442; color: #c9d1d9; }
-      .self-card .action-btn:hover { border-color: #00d5ff; color: #00d5ff; }
-      .self-card .action-btn.train { border-color: #00d5ff; color: #00d5ff; }
       .empty-state { background: #101419; border: 1px solid #232a33; border-radius: 14px; }
 
       /* Modais um pouco mais largos e com hover nos botões */
       .modal { background: rgba(0, 0, 0, 0.7); }
-      .modal-content { max-width: 440px; padding: 24px; }
+      .modal-content { max-width: 520px; padding: 30px; border-radius: 20px; }
       .submit-btn:hover { background: #66e6ff; }
       .modal-close:hover { color: #f0f0f0; }
       .danger-link {
@@ -663,19 +654,17 @@
 
       .toast { bottom: 28px; }
     }
-    /* Duas colunas: à esquerda o resumo e a lista; à direita Meu treino e
-       Atenção, que acompanham a rolagem. */
-    @media (min-width: 1280px) {
-      .layout {
-        grid-template-columns: minmax(0, 1fr) 320px;
-        grid-template-rows: auto 1fr;
-        grid-template-areas: "summary side" "list side";
+    /* Tela grande: Atenção vira a coluna da direita e acompanha a rolagem */
+    @media (min-width: 1560px) {
+      .layout:not(:has(#alertsSection[style*="none"])) {
+        grid-template-columns: minmax(0, 1fr) 370px;
+        grid-template-rows: auto auto 1fr;
+        grid-template-areas: "head head" "summary side" "list side";
       }
       .layout > .side {
-        position: sticky; top: 88px; align-self: start;
-        max-height: calc(100vh - 112px); overflow-y: auto;
+        position: sticky; top: 28px; align-self: start;
+        max-height: calc(100vh - 56px); overflow-y: auto;
       }
-      #selfCard { order: -1; }
       #alertsList { grid-template-columns: minmax(0, 1fr); }
     }
   </style>
@@ -692,15 +681,13 @@
     <div class="loading-text">Carregando...</div>
   </div>
 
-  <!-- Barra do topo: só no desktop (no celular quem aparece é o .header) -->
-  <div class="desk-bar">
-    <div class="desk-brand">MeuTreino <span>Pro</span></div>
-    <div class="desk-greet" id="deskGreeting"></div>
-    <div class="desk-bar-actions">
-      <button class="desk-primary" onclick="openCreateModal()" title="Atalho: N">Novo aluno<span class="kbd">N</span></button>
-      <button class="desk-ghost" onclick="openLogoutModal()">Sair</button>
-    </div>
-  </div>
+  <!-- Menu lateral: só no desktop (no celular quem aparece é o .header) -->
+  <nav class="desk-side">
+    <a class="ds-brand" href="professor.html">MeuTreino <span>Pro</span></a>
+    <a class="ds-link on" href="professor.html" aria-current="page">Todos os alunos</a>
+    <div id="deskSelf"></div>
+    <div class="ds-foot"><button class="ds-link" onclick="openLogoutModal()">Sair</button></div>
+  </nav>
 
   <div class="header">
     <button class="logout-btn" onclick="openLogoutModal()">Sair</button>
@@ -709,6 +696,10 @@
   </div>
 
   <div class="layout" id="layout">
+  <div class="desk-head">
+    <div><div class="desk-greet" id="deskGreeting"></div><div class="desk-date" id="deskDate"></div></div>
+    <button class="desk-primary" onclick="openCreateModal()" title="Atalho: N">Novo aluno<span class="kbd">N</span></button>
+  </div>
   <!-- Resumo do dia (primeira dobra) -->
   <div class="summary-bar" id="summaryBar"></div>
 
@@ -1475,8 +1466,12 @@ function getBirthdayInfo(birthDate) {
 // cadastro de aluno à parte, então não ocupa vaga no limite de alunos.
 function renderSelfCard() {
   const box = document.getElementById('selfCard');
-  if (!selfProfile) { box.innerHTML = ''; return; }
+  const menu = document.getElementById('deskSelf'); // no desktop vira parte do menu lateral
+  if (!selfProfile) { box.innerHTML = menu.innerHTML = ''; return; }
   const id = selfProfile.id;
+  menu.innerHTML = '<div class="ds-label">Meu treino</div>'
+    + (sessionsMap[id] ? `<div class="ds-status r-today">${deskTodayCell(id)}</div>` : '')
+    + actItems('self', id).map(([label], i) => `<button type="button" class="ds-link" onclick="runAct('self','${id}',${i})">${label}</button>`).join('');
   box.innerHTML = `
     <div class="student-card self-card ${actIsOpen('self', id) ? 'open' : ''}">
       <div class="student-info">
@@ -2159,14 +2154,19 @@ function renderStudentsTable(lista, convites) {
     : `<th>${label}</th>`;
   const head = `<thead><tr>${th('Aluno', 'nome', 'w-name')}<th class="w-today">Treino</th>${th('Sequência', 'seq', 'w-seq')}${th('Acesso até', 'vence', '')}<th class="w-manage"></th></tr></thead>`;
 
+  // Iniciais do primeiro e do último nome
+  const avatar = (n) => {
+    const w = (n || '').trim().split(/\s+/);
+    return `<div class="student-avatar" aria-hidden="true">${esc(((w[0] || '')[0] || '') + (w.length > 1 ? w[w.length - 1][0] : '')).toUpperCase()}</div>`;
+  };
   const quoteName = (n) => esc(n).replace(/'/g, "\\'");
 
   const pend = convites.map(inv => `
     <tr class="pending ${actIsOpen('invite', inv.id) ? 'open' : ''}">
-      <td class="c-name">
-        <div class="r-name"><span style="font-weight:600;font-size:var(--fs-md);">${esc(inv.full_name)}</span><span class="r-tag pend">Pendente</span></div>
+      <td class="c-name"><div class="r-who">${avatar(inv.full_name)}<div>
+        <div class="r-name"><span style="font-weight:600;font-size:1.22rem;">${esc(inv.full_name)}</span><span class="r-tag pend">Pendente</span></div>
         <div class="r-sub">${inv.gym_name ? esc(inv.gym_name) + ' · ' : ''}${esc(inv.email)}</div>
-      </td>
+      </div></div></td>
       <td colspan="2"><span class="muted">Aguardando primeiro acesso</span></td>
       <td><span class="muted" style="white-space:nowrap;">Convite ${ddmm(inv.created_at.slice(0, 10))}</span></td>
       <td class="c-manage"><div class="r-manage">
@@ -2180,7 +2180,7 @@ function renderStudentsTable(lista, convites) {
     const isActive = s.status === 'active';
     return `
     <tr class="st-${stripeOf(s, status)} ${actIsOpen('student', s.id) ? 'open' : ''}">
-      <td class="c-name">
+      <td class="c-name"><div class="r-who">${avatar(s.full_name)}<div>
         <div class="r-name">
           <a href="treinador.html?aluno=${s.id}" title="Ver resultados">${esc(s.full_name)}</a>
           ${s.status === 'suspended' ? '<span class="r-tag off">Desativado</span>' : ''}
@@ -2188,7 +2188,7 @@ function renderStudentsTable(lista, convites) {
           ${reminderMails(s.id)}
         </div>
         <div class="r-sub">${s.gym_name ? esc(s.gym_name) : esc(s.email || '')}</div>
-      </td>
+      </div></div></td>
       <td class="r-today">${deskTodayCell(s.id)}</td>
       <td>${deskSeqCell(s.id)}</td>
       <td>${deskAccessCell(s, status)}</td>
@@ -2262,8 +2262,8 @@ guard('trainer', {
     selfProfile = Object.assign({ full_name: profile.full_name }, me, { id: myId });
     document.getElementById('greeting').textContent = 'Olá ' + (profile.full_name || 'Professor');
     document.getElementById('subtitle').textContent = 'Gestão de Alunos';
-    document.getElementById('deskGreeting').textContent = 'Olá, ' + (profile.full_name || 'Professor') + ' · '
-      + new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+    document.getElementById('deskGreeting').textContent = 'Olá, ' + (profile.full_name || 'Professor');
+    document.getElementById('deskDate').textContent = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
     await loadStudents();
     hideLoading();
   },
